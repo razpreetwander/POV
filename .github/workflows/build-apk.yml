@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Standalone Android APK
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-apk:
-    name: Build Android APK
+    name: Build Standalone Android APK
     runs-on: ubuntu-latest
 
     steps:
@@ -38,44 +38,42 @@ jobs:
       - name: Generate Android Native Project (Expo Prebuild)
         run: pnpm exec expo prebuild --platform android --clean
 
-      - name: Build Android APK
+      - name: Bundle Offline JavaScript Bundle (Embed in APK Assets)
+        run: |
+          mkdir -p android/app/src/main/assets
+          pnpm exec expo export:embed \
+            --platform android \
+            --entry-file index.js \
+            --bundle-output android/app/src/main/assets/index.android.bundle \
+            --assets-dest android/app/src/main/res \
+            --dev false
+
+      - name: Build Standalone APK (Release & Debug)
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleRelease -PbundleInDebug=true --no-daemon || ./gradlew assembleDebug -PbundleInDebug=true --no-daemon
 
-      - name: Copy APK to Output
+      - name: Package & Verify APK Contains index.android.bundle
         run: |
           mkdir -p build-output
-          cp android/app/build/outputs/apk/debug/app-debug.apk build-output/POV-v1.0.0.apk
+          if [ -f "android/app/build/outputs/apk/release/app-release.apk" ]; then
+            echo "Using Release APK"
+            cp android/app/build/outputs/apk/release/app-release.apk build-output/POV-v1.0.0.apk
+          elif [ -f "android/app/build/outputs/apk/debug/app-debug.apk" ]; then
+            echo "Using Debug APK with embedded bundle"
+            cp android/app/build/outputs/apk/debug/app-debug.apk build-output/POV-v1.0.0.apk
+          fi
+
+          echo "=== Verifying APK Content ==="
+          ls -lh build-output/POV-v1.0.0.apk
+          unzip -l build-output/POV-v1.0.0.apk | grep "assets/index.android.bundle"
+          echo "Verified: index.android.bundle is present in APK assets!"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: POV-Android-APK
+          name: POV-Standalone-APK
           path: build-output/POV-v1.0.0.apk
           if-no-files-found: error
           retention-days: 30
-
-      - name: Create GitHub Release with APK
-        uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/heads/main')
-        with:
-          tag_name: v1.0.0
-          name: POV v1.0.0 Android APK
-          body: |
-            ## 🎉 POV v1.0.0 Android Release
-            
-            Download and install the APK directly on your Android phone!
-            
-            ### 📱 What's Included:
-            - **Splash & Onboarding**: Username claim (`@username`) + Gen-Z avatar selector.
-            - **Story Card Generator**: Multi-theme cards (`/PUB`, `/PIX`, `/CONF`, `/CRUSH`, `/ROAST`).
-            - **Gamified Profile**: Profile completion strength checklist with bonus badges.
-            - **POV PRO Paywall**: Viewer Hints, Sender Hints & Exclusive Games.
-            - **Anonymous Inbox**: Real-time push notification support and unread indicators.
-            - **Story Replies**: One-tap story reply cards with Instagram/Snapchat/WhatsApp story stickers.
-            - **Safety**: Profanity filters, block sender, report message, and delete.
-          files: build-output/POV-v1.0.0.apk
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -6,6 +6,7 @@ node_modules/
 .expo/
 dist/
 web-build/
+build-output/
 *.jks
 *.p8
 *.p12

@@ -47,7 +47,38 @@ export const storage = {
   async getMessages() {
     try {
       const data = await AsyncStorage.getItem(KEYS.MESSAGES);
-      return data ? JSON.parse(data) : [];
+      if (data) {
+        return JSON.parse(data);
+      }
+      // Initial sample messages for preview
+      const initial = [
+        {
+          id: 'msg_sample_1',
+          content: 'Tere sath sab thik hai na?',
+          prompt_text: 'send me anonymous messages!',
+          created_at: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
+          is_read: false,
+          sender_ip_hash: 'sample_hash_1',
+        },
+        {
+          id: 'msg_sample_2',
+          content: 'i secretly admire your style so much 😭',
+          prompt_text: 'what is your honest pov of me?',
+          created_at: new Date(Date.now() - 1000 * 60 * 60).toISOString(),
+          is_read: false,
+          sender_ip_hash: 'sample_hash_2',
+        },
+        {
+          id: 'msg_sample_3',
+          content: 'drop your lockscreen wallpaper 👀',
+          prompt_text: 'send me confessions!',
+          created_at: new Date(Date.now() - 1000 * 60 * 60 * 3).toISOString(),
+          is_read: true,
+          sender_ip_hash: 'sample_hash_3',
+        },
+      ];
+      await this.saveMessages(initial);
+      return initial;
     } catch (e) {
       console.error('Failed getting messages', e);
       return [];

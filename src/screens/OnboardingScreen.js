@@ -303,13 +303,13 @@ const styles = StyleSheet.create({
   },
   splashLogo: {
     fontFamily: fonts.logo || 'System',
-    fontSize: 90,
+    fontSize: 68,
     fontWeight: '900',
     color: colors.white,
-    textShadowColor: 'rgba(0, 0, 0, 0.5)',
-    textShadowOffset: { width: 4, height: 4 },
+    textShadowColor: 'rgba(0, 0, 0, 0.4)',
+    textShadowOffset: { width: 3, height: 3 },
     textShadowRadius: 6,
-    letterSpacing: 2,
+    letterSpacing: 3,
     transform: [{ rotate: '-4deg' }],
   },
   splashBottom: {
