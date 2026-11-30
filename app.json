@@ -4,9 +4,11 @@
     "slug": "pov-app",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/ngl_pro.png",
+    "icon": "./assets/branding/icon.png",
     "userInterfaceStyle": "dark",
     "splash": {
+      "image": "./assets/branding/splash.png",
+      "resizeMode": "contain",
       "backgroundColor": "#cdd0ee"
     },
     "assetBundlePatterns": [
@@ -18,7 +20,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#cdd0ee"
+        "foregroundImage": "./assets/branding/adaptive-icon.png",
+        "backgroundColor": "#2a2cb0"
       },
       "package": "world.xsupreme.pov",
       "permissions": [
