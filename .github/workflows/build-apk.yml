@@ -1,0 +1,96 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: 9
+          run_install: false
+
+      - name: Get pnpm store directory
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
+
+      - name: Setup pnpm cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Install Dependencies
+        run: pnpm install
+
+      - name: Setup Java JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Generate Android Native Project (Expo Prebuild)
+        run: npx expo prebuild --platform android --clean
+
+      - name: Build Android APK (Debug & Release)
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Copy & Rename APK
+        run: |
+          mkdir -p build-output
+          cp android/app/build/outputs/apk/debug/app-debug.apk build-output/POV-v1.0.0.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: POV-Android-APK
+          path: build-output/POV-v1.0.0.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Create GitHub Release with APK
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/heads/main')
+        with:
+          tag_name: v1.0.0
+          name: POV v1.0.0 Android APK
+          body: |
+            ## 🎉 POV v1.0.0 Android Release
+            
+            Download and install the APK directly on your Android phone!
+            
+            ### 📱 What's Included:
+            - **Splash & Onboarding**: Username claim (`@username`) + Gen-Z avatar selector.
+            - **Story Card Generator**: Multi-theme cards (`/PUB`, `/PIX`, `/CONF`, `/CRUSH`, `/ROAST`).
+            - **Gamified Profile**: Profile completion strength checklist with bonus badges.
+            - **POV PRO Paywall**: Viewer Hints, Sender Hints & Exclusive Games.
+            - **Anonymous Inbox**: Real-time push notification support and unread indicators.
+            - **Story Replies**: One-tap story reply cards with Instagram/Snapchat/WhatsApp story stickers.
+            - **Safety**: Profanity filters, block sender, report message, and delete.
+          files: build-output/POV-v1.0.0.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
