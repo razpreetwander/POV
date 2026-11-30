@@ -9,6 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Linking,
+  ScrollView,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from '../theme/colors';
@@ -16,9 +17,22 @@ import { fonts } from '../theme/fonts';
 import { api } from '../services/supabase';
 import { storage } from '../services/storage';
 
+export const AVATAR_PRESETS = [
+  { id: 'monkey', emoji: '🐵', label: 'Monkey (POV Mascot)' },
+  { id: 'cat', emoji: '🐱', label: 'Cool Cat' },
+  { id: 'panda', emoji: '🐼', label: 'Panda' },
+  { id: 'lion', emoji: '🦁', label: 'Lion' },
+  { id: 'fox', emoji: '🦊', label: 'Fox' },
+  { id: 'unicorn', emoji: '🦄', label: 'Unicorn' },
+  { id: 'bear', emoji: '🐻', label: 'Bear' },
+  { id: 'ghost', emoji: '👻', label: 'Ghost' },
+  { id: 'lightning', emoji: '⚡', label: 'Lightning' },
+];
+
 export const OnboardingScreen = ({ onComplete }) => {
-  const [step, setStep] = useState('splash'); // 'splash' | 'username'
+  const [step, setStep] = useState('splash'); // 'splash' | 'username' | 'avatar'
   const [username, setUsername] = useState('');
+  const [selectedAvatar, setSelectedAvatar] = useState(AVATAR_PRESETS[0]);
   const [isChecking, setIsChecking] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -33,7 +47,7 @@ export const OnboardingScreen = ({ onComplete }) => {
     setErrorMessage('');
   };
 
-  const handleSubmitUsername = async () => {
+  const handleUsernameNext = async () => {
     if (!username || username.length < 3) {
       setErrorMessage('Username must be at least 3 characters');
       return;
@@ -50,16 +64,42 @@ export const OnboardingScreen = ({ onComplete }) => {
         return;
       }
 
+      setIsChecking(false);
+      // Move to Choose a profile picture step (matching Video Frame 24s)
+      setStep('avatar');
+    } catch (err) {
+      console.error(err);
+      setErrorMessage('Something went wrong. Please try again.');
+      setIsChecking(false);
+    }
+  };
+
+  const handleFinishOnboarding = async (avatar = selectedAvatar) => {
+    setIsChecking(true);
+    try {
       // Save to Supabase and Local Storage
-      const profile = await api.saveProfile(username);
+      const profileData = {
+        username,
+        avatarEmoji: avatar?.emoji || '🐵',
+        avatarId: avatar?.id || 'monkey',
+      };
+
+      const profile = await api.saveProfile(profileData);
       await storage.saveProfile(profile);
 
       setIsChecking(false);
       onComplete(profile);
     } catch (err) {
-      console.error(err);
-      setErrorMessage('Something went wrong. Please try again.');
+      console.error('Failed saving profile', err);
+      // Fallback local save if network is offline
+      const fallbackProfile = {
+        id: 'local_' + Date.now(),
+        username,
+        avatarEmoji: avatar?.emoji || '🐵',
+      };
+      await storage.saveProfile(fallbackProfile);
       setIsChecking(false);
+      onComplete(fallbackProfile);
     }
   };
 
@@ -107,7 +147,85 @@ export const OnboardingScreen = ({ onComplete }) => {
     );
   }
 
-  // 2. Choose Username Screen Mode (matching Video Frame 10s)
+  // 2. Choose Profile Picture Screen (matching Video Frame 24s)
+  if (step === 'avatar') {
+    return (
+      <View style={styles.darkContainer}>
+        {/* Top Header with Back and Skip */}
+        <View style={styles.avatarHeader}>
+          <TouchableOpacity
+            onPress={() => setStep('username')}
+            style={styles.backButton}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.backArrow}>‹</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => handleFinishOnboarding(AVATAR_PRESETS[0])}
+            style={styles.skipButton}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.skipText}>skip</Text>
+          </TouchableOpacity>
+        </View>
+
+        <ScrollView
+          contentContainerStyle={styles.avatarScrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          <Text style={styles.avatarTitle}>Choose a{'\n'}profile picture</Text>
+
+          {/* Currently Selected Avatar Preview */}
+          <View style={styles.selectedAvatarWrapper}>
+            <View style={styles.selectedAvatarCircle}>
+              <Text style={styles.selectedAvatarEmoji}>
+                {selectedAvatar.emoji}
+              </Text>
+            </View>
+            <Text style={styles.selectedAvatarName}>{selectedAvatar.label}</Text>
+          </View>
+
+          {/* Avatar Presets Grid */}
+          <Text style={styles.gridHeading}>Pick your Gen-Z character:</Text>
+          <View style={styles.avatarGrid}>
+            {AVATAR_PRESETS.map((item) => {
+              const isSelected = selectedAvatar.id === item.id;
+              return (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[
+                    styles.avatarGridItem,
+                    isSelected && styles.avatarGridItemSelected,
+                  ]}
+                  onPress={() => setSelectedAvatar(item)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.gridEmoji}>{item.emoji}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* Continue Button */}
+          <TouchableOpacity
+            style={styles.continueButton}
+            onPress={() => handleFinishOnboarding(selectedAvatar)}
+            disabled={isChecking}
+            activeOpacity={0.85}
+          >
+            {isChecking ? (
+              <ActivityIndicator color="#0d1117" />
+            ) : (
+              <Text style={styles.continueButtonText}>Continue</Text>
+            )}
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // 3. Choose Username Screen Mode (matching Video Frame 10s)
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -117,13 +235,14 @@ export const OnboardingScreen = ({ onComplete }) => {
         <TouchableOpacity
           onPress={() => setStep('splash')}
           style={styles.backButton}
+          activeOpacity={0.7}
         >
           <Text style={styles.backArrow}>‹</Text>
         </TouchableOpacity>
       </View>
 
       <View style={styles.usernameContent}>
-        <Text style={styles.usernameTitle}>Choose a username</Text>
+        <Text style={styles.usernameTitle}>What's your{'\n'}Instagram handle?</Text>
 
         {/* Input Field with @ icon pill */}
         <View style={styles.inputPill}>
@@ -132,7 +251,7 @@ export const OnboardingScreen = ({ onComplete }) => {
             style={styles.textInput}
             value={username}
             onChangeText={handleUsernameChange}
-            placeholder=""
+            placeholder="username"
             placeholderTextColor="rgba(255, 255, 255, 0.4)"
             autoCapitalize="none"
             autoCorrect={false}
@@ -155,12 +274,12 @@ export const OnboardingScreen = ({ onComplete }) => {
             styles.continueButton,
             username.length < 3 && styles.continueButtonDisabled,
           ]}
-          onPress={handleSubmitUsername}
+          onPress={handleUsernameNext}
           disabled={username.length < 3 || isChecking}
           activeOpacity={0.85}
         >
           {isChecking ? (
-            <ActivityIndicator color={colors.white} />
+            <ActivityIndicator color="#0d1117" />
           ) : (
             <Text style={styles.continueButtonText}>Continue</Text>
           )}
@@ -241,6 +360,12 @@ const styles = StyleSheet.create({
     height: 48,
     justifyContent: 'center',
   },
+  avatarHeader: {
+    height: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   backButton: {
     width: 44,
     height: 44,
@@ -250,6 +375,16 @@ const styles = StyleSheet.create({
     fontSize: 38,
     color: colors.white,
     fontWeight: '300',
+  },
+  skipButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  skipText: {
+    fontFamily: fonts.graphik || 'System',
+    fontSize: 18,
+    fontWeight: '700',
+    color: 'rgba(255, 255, 255, 0.65)',
   },
   usernameContent: {
     flex: 1,
@@ -263,6 +398,7 @@ const styles = StyleSheet.create({
     color: colors.white,
     marginBottom: 36,
     textAlign: 'center',
+    lineHeight: 38,
   },
   inputPill: {
     width: '100%',
@@ -307,7 +443,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#8b9bb4',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 40,
+    marginTop: 36,
   },
   continueButtonDisabled: {
     opacity: 0.5,
@@ -317,5 +453,75 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '800',
     color: '#0d1117',
+  },
+  avatarScrollContent: {
+    alignItems: 'center',
+    paddingTop: 20,
+    paddingBottom: 40,
+  },
+  avatarTitle: {
+    fontFamily: fonts.graphik || 'System',
+    fontSize: 34,
+    fontWeight: '900',
+    color: colors.white,
+    textAlign: 'center',
+    lineHeight: 40,
+    marginBottom: 24,
+  },
+  selectedAvatarWrapper: {
+    alignItems: 'center',
+    marginBottom: 28,
+  },
+  selectedAvatarCircle: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    borderWidth: 3,
+    borderColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  selectedAvatarEmoji: {
+    fontSize: 54,
+  },
+  selectedAvatarName: {
+    fontFamily: fonts.graphik || 'System',
+    fontSize: 15,
+    fontWeight: '700',
+    color: 'rgba(255, 255, 255, 0.8)',
+    marginTop: 10,
+  },
+  gridHeading: {
+    fontFamily: fonts.graphik || 'System',
+    fontSize: 15,
+    fontWeight: '700',
+    color: 'rgba(255, 255, 255, 0.6)',
+    alignSelf: 'flex-start',
+    marginBottom: 12,
+  },
+  avatarGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+  avatarGridItem: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  avatarGridItemSelected: {
+    borderColor: '#3b82f6',
+    backgroundColor: 'rgba(59, 130, 246, 0.25)',
+  },
+  gridEmoji: {
+    fontSize: 32,
   },
 });

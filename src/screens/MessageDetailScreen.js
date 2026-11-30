@@ -11,35 +11,45 @@ import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { ReplyCard } from '../components/ReplyCard';
 import { ModerationSheet } from '../components/ModerationSheet';
+import { ProModal } from '../components/ProModal';
 import { sharing } from '../services/sharing';
 import { storage } from '../services/storage';
 import { api } from '../services/supabase';
 
 export const MessageDetailScreen = ({ message, onBack, onMessageDeleted }) => {
+  const [activeApp, setActiveApp] = useState('instagram'); // 'instagram' | 'snapchat' | 'whatsapp'
   const [isOptionsVisible, setIsOptionsVisible] = useState(false);
+  const [isProModalVisible, setIsProModalVisible] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
   const cardRef = useRef(null);
 
-  const handleReplyToInstagram = async () => {
+  const handleReply = async () => {
+    setIsSharing(true);
     try {
       let imageUri = null;
       if (cardRef.current?.capture) {
         imageUri = await cardRef.current.capture();
       }
 
-      await sharing.shareToInstagram(imageUri);
+      if (activeApp === 'instagram') {
+        await sharing.shareToInstagram(imageUri);
+      } else if (activeApp === 'snapchat') {
+        await sharing.shareToSnapchat(imageUri);
+      } else {
+        await sharing.shareToWhatsApp(`Check out this reply: https://pov.xsupreme.world`);
+      }
     } catch (err) {
-      console.error('Failed replying to Instagram', err);
-      Alert.alert('Reply', 'Could not open Instagram story directly. Sharing via share sheet.');
+      console.error('Failed replying', err);
+      Alert.alert('Share Sheet', 'Card generated! Sharing to your stories.');
       await sharing.shareLinkOrImage();
+    } finally {
+      setIsSharing(false);
     }
   };
 
   const handleWhoSentThis = () => {
-    Alert.alert(
-      'Who sent this 👀',
-      'This message was sent with 100% end-to-end anonymity. Sender hints are coming in the next update!',
-      [{ text: 'OK' }]
-    );
+    // Open POV PRO Paywall (matching Video Frame 16s & 102s)
+    setIsProModalVisible(true);
   };
 
   // Moderation Actions
@@ -107,21 +117,58 @@ export const MessageDetailScreen = ({ message, onBack, onMessageDeleted }) => {
 
   return (
     <View style={styles.container}>
-      {/* Top Navigation Bar Matching Video Frame 105s */}
+      {/* Top Navigation Bar Matching Video Frame 104s */}
       <View style={styles.topBar}>
         <TouchableOpacity style={styles.backButton} onPress={onBack}>
           <Text style={styles.backArrow}>‹</Text>
         </TouchableOpacity>
 
-        {/* Social Icons Selector Pill */}
+        {/* Social Apps Selector (Matching Video Frame 104s) */}
         <View style={styles.socialPill}>
-          <Text style={styles.socialIcon}>📸</Text>
-          <Text style={styles.socialIcon}>👻</Text>
-          <Text style={styles.socialIcon}>💬</Text>
-          <Text style={styles.dropdownArrow}>⌄</Text>
+          <TouchableOpacity
+            style={[
+              styles.socialIconBtn,
+              activeApp === 'instagram' && styles.socialIconBtnActive,
+            ]}
+            onPress={() => setActiveApp('instagram')}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.socialEmoji}>📸</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.socialIconBtn,
+              activeApp === 'snapchat' && styles.socialIconBtnActive,
+            ]}
+            onPress={() => setActiveApp('snapchat')}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.socialEmoji}>👻</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.socialIconBtn,
+              activeApp === 'whatsapp' && styles.socialIconBtnActive,
+            ]}
+            onPress={() => setActiveApp('whatsapp')}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.socialEmoji}>💬</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.dropdownBtn}
+            onPress={() => {
+              Alert.alert('Share Platforms', 'Instagram, Snapchat, WhatsApp, TikTok, X (Twitter) supported.');
+            }}
+          >
+            <Text style={styles.dropdownArrow}>⌄</Text>
+          </TouchableOpacity>
         </View>
 
-        {/* Alert Exclamation Options Icon */}
+        {/* Alert Exclamation Options Icon -> Opens Moderation Sheet */}
         <TouchableOpacity
           style={styles.optionsButton}
           onPress={() => setIsOptionsVisible(true)}
@@ -137,10 +184,18 @@ export const MessageDetailScreen = ({ message, onBack, onMessageDeleted }) => {
           ref={cardRef}
           message={message}
           prompt={message.prompt_text}
+          activeApp={activeApp}
+          isSharing={isSharing}
           onWhoSentThis={handleWhoSentThis}
-          onReplyToInstagram={handleReplyToInstagram}
+          onReply={handleReply}
         />
       </ScrollView>
+
+      {/* POV PRO Paywall Modal */}
+      <ProModal
+        visible={isProModalVisible}
+        onClose={() => setIsProModalVisible(false)}
+      />
 
       {/* Moderation Bottom Sheet */}
       <ModerationSheet
@@ -181,18 +236,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderRadius: 22,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    gap: 10,
+    borderRadius: 24,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    gap: 4,
   },
-  socialIcon: {
+  socialIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  socialIconBtnActive: {
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+  },
+  socialEmoji: {
     fontSize: 18,
   },
+  dropdownBtn: {
+    paddingHorizontal: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   dropdownArrow: {
-    fontSize: 14,
-    color: 'rgba(255, 255, 255, 0.6)',
-    fontWeight: '700',
+    fontSize: 16,
+    color: 'rgba(255, 255, 255, 0.7)',
+    fontWeight: '800',
   },
   optionsButton: {
     width: 44,

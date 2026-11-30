@@ -14,7 +14,8 @@ import ViewShot from 'react-native-view-shot';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { Header } from '../components/Header';
-import { StoryCard, RANDOM_PROMPTS } from '../components/StoryCard';
+import { StoryCard, CARD_THEMES } from '../components/StoryCard';
+import { ProfileModal } from '../components/ProfileModal';
 import { sharing } from '../services/sharing';
 
 export const PlayScreen = ({
@@ -23,41 +24,56 @@ export const PlayScreen = ({
   onOpenSettings,
   unreadCount = 0,
 }) => {
-  const [prompt, setPrompt] = useState(RANDOM_PROMPTS[0]);
+  const [themeIndex, setThemeIndex] = useState(0);
+  const [customPrompt, setCustomPrompt] = useState('');
   const [isCopied, setIsCopied] = useState(false);
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
-  const [customPrompt, setCustomPrompt] = useState(prompt);
+  const [isProfileModalVisible, setIsProfileModalVisible] = useState(false);
+  const [inputPrompt, setInputPrompt] = useState('');
 
   const cardRef = useRef(null);
+  const currentTheme = CARD_THEMES[themeIndex % CARD_THEMES.length];
 
-  const handleShufflePrompt = () => {
-    const nextPrompts = RANDOM_PROMPTS.filter((p) => p !== prompt);
-    const randomIndex = Math.floor(Math.random() * nextPrompts.length);
-    setPrompt(nextPrompts[randomIndex]);
+  const handleCycleTheme = () => {
+    const nextIndex = (themeIndex + 1) % CARD_THEMES.length;
+    setThemeIndex(nextIndex);
+    setCustomPrompt(''); // Reset custom text so default theme prompt takes over
+  };
+
+  const handleSelectGameMode = (slug) => {
+    const foundIndex = CARD_THEMES.findIndex((t) => t.slug === slug);
+    if (foundIndex !== -1) {
+      setThemeIndex(foundIndex);
+      setCustomPrompt('');
+    }
   };
 
   const handleOpenEditModal = () => {
-    setCustomPrompt(prompt);
+    setInputPrompt(customPrompt || currentTheme.defaultPrompt);
     setIsEditModalVisible(true);
   };
 
   const handleSavePrompt = () => {
-    if (customPrompt.trim()) {
-      setPrompt(customPrompt.trim());
+    if (inputPrompt.trim()) {
+      setCustomPrompt(inputPrompt.trim());
     }
     setIsEditModalVisible(false);
   };
 
+  const formattedSlug = currentTheme.slug;
+  const currentUsername = user?.username || 'user';
+  const fullShareUrl = `POV.XSUPREME.WORLD/@${currentUsername.toUpperCase()}/${formattedSlug}`;
+
   const handleCopyLink = async () => {
-    const link = await sharing.copyLink(user?.username || 'user');
+    await sharing.copyLink(`${currentUsername}/${formattedSlug}`);
     setIsCopied(true);
     setTimeout(() => setIsCopied(false), 2500);
   };
 
   const handleShareStory = async () => {
     try {
-      // 1. Copy link automatically to clipboard (just like NGL does in video frame 50s!)
-      await sharing.copyLink(user?.username || 'user');
+      // 1. Copy link automatically to clipboard
+      await sharing.copyLink(`${currentUsername}/${formattedSlug}`);
 
       // 2. Capture card as image
       let imageUri = null;
@@ -73,14 +89,14 @@ export const PlayScreen = ({
     }
   };
 
-  const formattedUrl = `POV.XSUPREME.WORLD/@${(user?.username || 'user').toUpperCase()}`;
-
   return (
     <View style={styles.container}>
       <Header
         activeTab="play"
         onTabChange={onTabChange}
         onOpenSettings={onOpenSettings}
+        onOpenProfile={() => setIsProfileModalVisible(true)}
+        avatarEmoji={user?.avatarEmoji || '🐵'}
         unreadCount={unreadCount}
       />
 
@@ -91,26 +107,28 @@ export const PlayScreen = ({
         {/* Story Card Generator */}
         <StoryCard
           ref={cardRef}
-          prompt={prompt}
-          username={user?.username}
-          onShufflePrompt={handleShufflePrompt}
+          themeIndex={themeIndex}
+          customPrompt={customPrompt}
+          avatarEmoji={user?.avatarEmoji || '🐵'}
+          onCycleTheme={handleCycleTheme}
           onEditPrompt={handleOpenEditModal}
+          onPickAvatar={() => setIsProfileModalVisible(true)}
         />
 
-        {/* Step 1 & Step 2 Share Instructions (Matching Video Frame 90s) */}
+        {/* Step 1 & Step 2 Share Instructions (Matching Video Frame 40s & 64s) */}
         <View style={styles.bottomSheetCard}>
           {/* Step 1 */}
           <Text style={styles.stepTitle}>Step 1: Copy your link</Text>
-          <Text style={styles.urlSubtitle}>{formattedUrl}</Text>
+          <Text style={styles.urlSubtitle}>{fullShareUrl}</Text>
 
           <TouchableOpacity
             style={[styles.copyPillButton, isCopied && styles.copyPillCopied]}
             onPress={handleCopyLink}
             activeOpacity={0.8}
           >
-            <Text style={styles.copyIcon}>🔗</Text>
+            <Text style={styles.copyIcon}>{isCopied ? '🎉' : '🔗'}</Text>
             <Text style={styles.copyButtonText}>
-              {isCopied ? 'copied!' : 'copy link'}
+              {isCopied ? 'Link copied!' : 'copy link'}
             </Text>
           </TouchableOpacity>
 
@@ -129,6 +147,18 @@ export const PlayScreen = ({
         </View>
       </ScrollView>
 
+      {/* Gamified Profile Modal */}
+      <ProfileModal
+        visible={isProfileModalVisible}
+        onClose={() => setIsProfileModalVisible(false)}
+        username={user?.username}
+        avatarEmoji={user?.avatarEmoji || '🐵'}
+        onSelectGameMode={handleSelectGameMode}
+        onPickAvatar={() => {
+          Alert.alert('Profile Photo', 'Choose from your saved Gen-Z avatars or photo album.');
+        }}
+      />
+
       {/* Edit Custom Prompt Modal */}
       <Modal
         visible={isEditModalVisible}
@@ -143,8 +173,8 @@ export const PlayScreen = ({
                 <Text style={styles.modalTitle}>Edit Question</Text>
                 <TextInput
                   style={styles.modalInput}
-                  value={customPrompt}
-                  onChangeText={setCustomPrompt}
+                  value={inputPrompt}
+                  onChangeText={setInputPrompt}
                   placeholder="Ask me anything..."
                   placeholderTextColor="#9ca3af"
                   multiline

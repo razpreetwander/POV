@@ -1,18 +1,56 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 
+const CARD_GRADIENTS = [
+  ['#ff007f', '#ff7b00'], // Sunset Neon
+  ['#8b5cf6', '#ec4899'], // Cyber Magenta
+  ['#06b6d4', '#3b82f6'], // Ocean Blue
+  ['#10b981', '#06b6d4'], // Mint Cyan
+  ['#1e1b4b', '#f59e0b'], // Midnight Gold
+];
+
 export const ReplyCard = React.forwardRef(
-  ({ message, prompt, onWhoSentThis, onReplyToInstagram, onColorChange }, ref) => {
+  (
+    {
+      message,
+      prompt,
+      activeApp = 'instagram',
+      isSharing = false,
+      onWhoSentThis,
+      onReply,
+    },
+    ref
+  ) => {
+    const [gradientIndex, setGradientIndex] = useState(0);
+
+    const handleCycleGradient = () => {
+      setGradientIndex((prev) => (prev + 1) % CARD_GRADIENTS.length);
+    };
+
+    const currentGradient = CARD_GRADIENTS[gradientIndex];
+
+    const getAppIcon = () => {
+      switch (activeApp) {
+        case 'snapchat':
+          return '👻';
+        case 'whatsapp':
+          return '💬';
+        case 'instagram':
+        default:
+          return '📸';
+      }
+    };
+
     return (
       <View style={styles.container}>
         {/* The Capture Area for Story Share */}
         <View ref={ref} collapsable={false} style={styles.cardContainer}>
           {/* Top Header Card (Gradient) */}
           <LinearGradient
-            colors={['#ff007f', '#ff7b00']}
+            colors={currentGradient}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.headerGradient}
@@ -30,25 +68,25 @@ export const ReplyCard = React.forwardRef(
           </View>
         </View>
 
-        {/* Small Accessory Buttons (Color Wheel & Camera) */}
+        {/* Small Accessory Buttons (Color Wheel & Camera matching Frame 104s) */}
         <View style={styles.accessoriesRow}>
           <TouchableOpacity
             style={styles.accessoryCircle}
-            onPress={onColorChange}
+            onPress={handleCycleGradient}
             activeOpacity={0.7}
           >
             <Text style={styles.accessoryEmoji}>🎨</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.accessoryCircle}
-            onPress={() => {}}
+            onPress={handleCycleGradient}
             activeOpacity={0.7}
           >
             <Text style={styles.accessoryEmoji}>📷</Text>
           </TouchableOpacity>
         </View>
 
-        {/* Who Sent This Button */}
+        {/* Who Sent This Button -> Opens Pro Paywall (Video Frame 108s) */}
         <TouchableOpacity
           style={styles.whoSentButton}
           onPress={onWhoSentThis}
@@ -57,14 +95,21 @@ export const ReplyCard = React.forwardRef(
           <Text style={styles.whoSentText}>Who sent this 👀</Text>
         </TouchableOpacity>
 
-        {/* Instagram Reply Button */}
+        {/* App Reply Button (With Loading Spinner matching Video Frame 116s) */}
         <TouchableOpacity
           style={styles.replyButton}
-          onPress={onReplyToInstagram}
+          onPress={onReply}
+          disabled={isSharing}
           activeOpacity={0.85}
         >
-          <Text style={styles.instagramIcon}>📸</Text>
-          <Text style={styles.replyButtonText}>reply</Text>
+          {isSharing ? (
+            <ActivityIndicator color={colors.white} />
+          ) : (
+            <View style={styles.replyButtonInner}>
+              <Text style={styles.appIcon}>{getAppIcon()}</Text>
+              <Text style={styles.replyButtonText}>reply</Text>
+            </View>
+          )}
         </TouchableOpacity>
       </View>
     );
@@ -146,6 +191,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 12,
+    shadowColor: '#ff3366',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
   },
   whoSentText: {
     fontFamily: fonts.graphik || 'System',
@@ -158,14 +208,17 @@ const styles = StyleSheet.create({
     height: 60,
     borderRadius: 30,
     backgroundColor: '#0a0d12',
-    flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 8,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.15)',
   },
-  instagramIcon: {
+  replyButtonInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  appIcon: {
     fontSize: 20,
   },
   replyButtonText: {

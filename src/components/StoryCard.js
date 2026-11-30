@@ -1,58 +1,136 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 
-export const RANDOM_PROMPTS = [
-  'send me anonymous messages!',
-  'what is your honest pov of me?',
-  'drop your best secret 🤫',
-  'what should i never change about me?',
-  'be brutally honest: what vibes do i give?',
-  'tell me something you never told me irl',
-  'describe me in 3 emojis only 🧐',
-  'who is your secret crush?',
+export const CARD_THEMES = [
+  {
+    id: 'PUB',
+    slug: 'PUB',
+    name: 'Holographic Classic',
+    gradient: ['#e0c3fc', '#8ec5fc', '#fbc2eb', '#a6c1ee'],
+    sticker: '💖',
+    defaultPrompt: 'send me anonymous messages!',
+    fontFamily: fonts.logo || 'System',
+    textColor: '#ff2d55',
+    textShadow: { color: '#ffeb3b', width: 2, height: 2 },
+  },
+  {
+    id: 'PIX',
+    slug: 'PIX',
+    name: 'Pixel Nyan',
+    gradient: ['#fff59d', '#ffee58', '#fff176', '#fdd835'],
+    sticker: '🐱',
+    defaultPrompt: 'send me anonymous messages!',
+    fontFamily: fonts.pixel || 'System',
+    textColor: '#000000',
+    textShadow: null,
+  },
+  {
+    id: 'CONF',
+    slug: 'CONF',
+    name: 'Confessions',
+    gradient: ['#1e1b4b', '#312e81', '#1e293b', '#0f172a'],
+    sticker: '🔒',
+    defaultPrompt: 'send me confessions!',
+    fontFamily: fonts.logo || 'System',
+    textColor: '#38bdf8',
+    textShadow: { color: '#1e3a8a', width: 2, height: 2 },
+  },
+  {
+    id: 'CRUSH',
+    slug: 'CRUSH',
+    name: 'Secret Crush',
+    gradient: ['#fb7185', '#f43f5e', '#fda4af', '#e11d48'],
+    sticker: '💘',
+    defaultPrompt: 'who is your secret crush?',
+    fontFamily: fonts.logo || 'System',
+    textColor: '#ffffff',
+    textShadow: { color: 'rgba(0,0,0,0.3)', width: 2, height: 2 },
+  },
+  {
+    id: 'ROAST',
+    slug: 'ROAST',
+    name: 'Roast Me',
+    gradient: ['#ea580c', '#f97316', '#fdba74', '#c2410c'],
+    sticker: '🔥',
+    defaultPrompt: 'roast me brutally!',
+    fontFamily: fonts.gasoek || 'System',
+    textColor: '#ffffff',
+    textShadow: { color: 'rgba(0,0,0,0.4)', width: 2, height: 2 },
+  },
 ];
 
 export const StoryCard = React.forwardRef(
-  ({ prompt, username, onShufflePrompt, onEditPrompt }, ref) => {
+  (
+    {
+      themeIndex = 0,
+      customPrompt,
+      avatarEmoji = '🐵',
+      onCycleTheme,
+      onEditPrompt,
+      onPickAvatar,
+    },
+    ref
+  ) => {
+    const currentTheme = CARD_THEMES[themeIndex % CARD_THEMES.length];
+    const displayPrompt = customPrompt || currentTheme.defaultPrompt;
+
     return (
       <View ref={ref} collapsable={false} style={styles.cardWrapper}>
         <LinearGradient
-          colors={['#e0c3fc', '#8ec5fc', '#fbc2eb', '#a6c1ee']}
+          colors={currentTheme.gradient}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.cardBackground}
         >
-          {/* Top Heart Sticker */}
-          <Text style={styles.heartSticker}>💖</Text>
+          {/* Top Right Sticker (Heart / Nyan Cat / Lock / Fire) */}
+          <Text style={styles.topSticker}>{currentTheme.sticker}</Text>
 
-          {/* User Avatar Circle */}
+          {/* User Avatar Circle with Edit Badge */}
           <View style={styles.avatarContainer}>
-            <View style={styles.avatarInner}>
-              <Text style={styles.avatarEmoji}>🐵</Text>
+            <TouchableOpacity
+              style={styles.avatarInner}
+              onPress={onPickAvatar}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.avatarEmoji}>{avatarEmoji || '🐵'}</Text>
               <Text style={styles.avatarSubtext}>POV</Text>
-            </View>
+            </TouchableOpacity>
             <TouchableOpacity
               style={styles.avatarEditPencil}
-              onPress={onEditPrompt}
+              onPress={onPickAvatar}
               activeOpacity={0.8}
             >
               <Text style={styles.pencilIcon}>✏️</Text>
             </TouchableOpacity>
           </View>
 
-          {/* Dynamic Card Prompt */}
+          {/* Prompt Text */}
           <View style={styles.promptContainer}>
-            <Text style={styles.promptText}>{prompt || RANDOM_PROMPTS[0]}</Text>
+            <Text
+              style={[
+                styles.promptText,
+                {
+                  fontFamily: currentTheme.fontFamily,
+                  color: currentTheme.textColor,
+                  textShadowColor: currentTheme.textShadow?.color || 'transparent',
+                  textShadowOffset: currentTheme.textShadow
+                    ? { width: currentTheme.textShadow.width, height: currentTheme.textShadow.height }
+                    : { width: 0, height: 0 },
+                },
+              ]}
+            >
+              {displayPrompt}
+            </Text>
           </View>
 
-          {/* Bottom Card Controls (Shuffle Dice & Edit) */}
+          {/* Bottom Card Controls (Dice to cycle theme + Wand to edit text) */}
           <View style={styles.cardControls}>
             <TouchableOpacity
               style={styles.controlCircle}
-              onPress={onShufflePrompt}
+              onPress={onCycleTheme}
               activeOpacity={0.7}
             >
               <Text style={styles.controlIcon}>🎲</Text>
@@ -62,7 +140,7 @@ export const StoryCard = React.forwardRef(
               onPress={onEditPrompt}
               activeOpacity={0.7}
             >
-              <Text style={styles.controlIcon}>✏️</Text>
+              <Text style={styles.controlIcon}>🪄</Text>
             </TouchableOpacity>
           </View>
         </LinearGradient>
@@ -94,7 +172,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'rgba(255, 255, 255, 0.6)',
   },
-  heartSticker: {
+  topSticker: {
     position: 'absolute',
     top: 24,
     right: 28,
@@ -109,7 +187,7 @@ const styles = StyleSheet.create({
     width: 90,
     height: 90,
     borderRadius: 45,
-    backgroundColor: 'rgba(255, 255, 255, 0.75)',
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 3,
@@ -150,14 +228,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   promptText: {
-    fontFamily: fonts.gasoek || fonts.logo || 'System',
     fontSize: 34,
     fontWeight: '900',
     textAlign: 'center',
     lineHeight: 40,
-    color: '#ff2d55',
-    textShadowColor: '#ffeb3b',
-    textShadowOffset: { width: 2, height: 2 },
     textShadowRadius: 1,
     textTransform: 'lowercase',
   },

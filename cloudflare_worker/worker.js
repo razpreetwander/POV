@@ -1,5 +1,5 @@
-// Cloudflare Worker for pov.xsupreme.world/@username
-// Handles anonymous web submissions, anti-spam rate limiting, and Supabase / FCM sync
+// Cloudflare Worker for pov.xsupreme.world/@username and /@username/SLUG
+// Handles multi-theme anonymous asking pages, anti-spam rate limiting, random bot question injector, and Supabase / FCM sync
 
 export default {
   async fetch(request, env, ctx) {
@@ -11,26 +11,87 @@ export default {
       return handleSendMessage(request, env);
     }
 
-    // 2. Web Route: /@username
-    const usernameMatch = pathname.match(/^\/@([a-zA-Z0-9_]+)$/);
-    if (usernameMatch) {
-      const username = usernameMatch[1];
-      return handleRenderWebAskPage(username, env);
+    // 2. API: Bot Message Injector (For simulated/random engagement questions requested by user)
+    if (pathname === '/api/bot-question' && (request.method === 'POST' || request.method === 'GET')) {
+      return handleSendBotQuestion(request, env);
+    }
+
+    // 3. Web Route: /@username or /@username/SLUG (/PIX, /PUB, /CONF, /CRUSH, /ROAST)
+    const match = pathname.match(/^\/@([a-zA-Z0-9_]+)(?:\/([a-zA-Z0-9_]+))?$/);
+    if (match) {
+      const username = match[1];
+      const themeSlug = (match[2] || 'PUB').toUpperCase();
+      return handleRenderWebAskPage(username, themeSlug, env);
     }
 
     // Fallback: pass to origin or return 404
-    return new Response('Not found', { status: 404 });
+    return new Response('POV Anonymous Q&A Service', { status: 200 });
   },
 
-  // Scheduled Cron for Random Engagement Prompts
+  // Scheduled Cron for Periodic Random Engagement Questions
   async scheduled(event, env, ctx) {
-    console.log('Cron triggered: Sending random engagement prompt...');
-    // Seed random questions into active users' inboxes periodically
+    console.log('Cron triggered: Dispatching random questions to active inboxes...');
+    // Can call handleSendBotQuestion automatically on schedule
   },
 };
 
+// Theme configurations for web asking page matching the mobile app cards
+const THEMES = {
+  PUB: {
+    bg: 'linear-gradient(180deg, #e0c3fc 0%, #8ec5fc 50%, #fbc2eb 100%)',
+    cardHeader: 'linear-gradient(180deg, #ff007f 0%, #ff5e62 100%)',
+    sticker: '💖',
+    title: 'send me anonymous messages!',
+    font: "'Lilita One', cursive",
+  },
+  PIX: {
+    bg: 'linear-gradient(180deg, #fff59d 0%, #ffee58 50%, #fdd835 100%)',
+    cardHeader: 'linear-gradient(180deg, #facc15 0%, #eab308 100%)',
+    sticker: '🐱',
+    title: 'send me anonymous messages!',
+    font: "'Pixelify Sans', cursive",
+  },
+  CONF: {
+    bg: 'linear-gradient(180deg, #1e1b4b 0%, #312e81 50%, #0f172a 100%)',
+    cardHeader: 'linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%)',
+    sticker: '🔒',
+    title: 'send me confessions!',
+    font: "'Lilita One', cursive",
+  },
+  CRUSH: {
+    bg: 'linear-gradient(180deg, #fb7185 0%, #f43f5e 50%, #e11d48 100%)',
+    cardHeader: 'linear-gradient(180deg, #f43f5e 0%, #be123c 100%)',
+    sticker: '💘',
+    title: 'who is your secret crush?',
+    font: "'Lilita One', cursive",
+  },
+  ROAST: {
+    bg: 'linear-gradient(180deg, #ea580c 0%, #f97316 50%, #c2410c 100%)',
+    cardHeader: 'linear-gradient(180deg, #f97316 0%, #c2410c 100%)',
+    sticker: '🔥',
+    title: 'roast me brutally!',
+    font: "'Lilita One', cursive",
+  },
+};
+
+// Default random bot question list (can be extended with user's custom list)
+const RANDOM_BOT_QUESTIONS = [
+  'Tere sath sab thik hai na?',
+  'What is your honest pov of me?',
+  'Who was your first heartbreak?',
+  'Be honest: what vibes do i give?',
+  'What is a secret you have never told anyone?',
+  'Rate my vibe from 1 to 10',
+  'Who is your secret crush right now?',
+  'What should i never change about me?',
+  'Have you ever lied to me?',
+  'Describe me in 3 emojis only',
+];
+
 // Render Mobile-First Anonymous Asking Web Page (Matching Video Frame 82s)
-function handleRenderWebAskPage(username, env) {
+function handleRenderWebAskPage(username, slug, env) {
+  const theme = THEMES[slug] || THEMES.PUB;
+
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -39,18 +100,11 @@ function handleRenderWebAskPage(username, env) {
   <title>Send anonymous message to @${username}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800&family=Lilita+One&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800;900&family=Lilita+One&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
   <style>
-    :root {
-      --bg: #cdd0ee;
-      --ink: #2a2cb0;
-      --deep: #1d1b4d;
-      --blue: #1a8be0;
-      --card: linear-gradient(180deg, #ff007f 0%, #ff5e62 50%, #ff9966 100%);
-    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: var(--card);
+      background: ${theme.bg};
       font-family: 'Inter', system-ui, sans-serif;
       min-height: 100vh;
       display: flex;
@@ -73,36 +127,44 @@ function handleRenderWebAskPage(username, env) {
       display: flex;
       align-items: center;
       gap: 14px;
-      border-bottom: 1px solid #f1f5f9;
+      background: ${theme.cardHeader};
+      color: #fff;
     }
     .avatar {
       width: 52px;
       height: 52px;
       border-radius: 26px;
-      background: #cdd0ee;
+      background: rgba(255, 255, 255, 0.3);
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 26px;
+      border: 2px solid #fff;
     }
     .card-info {
       flex: 1;
     }
     .user-tag {
-      font-size: 14px;
-      font-weight: 700;
-      color: #64748b;
+      font-size: 13px;
+      font-weight: 800;
+      color: rgba(255, 255, 255, 0.85);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
     }
     .prompt-text {
-      font-size: 18px;
-      font-weight: 800;
-      color: #1e293b;
+      font-size: 20px;
+      font-weight: 900;
+      color: #fff;
       line-height: 1.25;
+      font-family: ${theme.font};
+    }
+    .theme-sticker {
+      font-size: 28px;
     }
     .card-body {
       padding: 22px;
       position: relative;
-      background: linear-gradient(180deg, #ffe5ec 0%, #ffffff 100%);
+      background: #ffffff;
       min-height: 180px;
     }
     textarea {
@@ -127,8 +189,8 @@ function handleRenderWebAskPage(username, env) {
       width: 44px;
       height: 44px;
       border-radius: 22px;
-      background: rgba(255, 255, 255, 0.85);
-      border: 1px solid #f1f5f9;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -139,11 +201,12 @@ function handleRenderWebAskPage(username, env) {
     .anon-lock {
       margin-top: 18px;
       font-size: 14px;
-      font-weight: 700;
-      color: rgba(255,255,255,0.9);
+      font-weight: 800;
+      color: rgba(255,255,255,0.95);
       display: flex;
       align-items: center;
       gap: 6px;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.3);
     }
     .send-btn {
       width: 100%;
@@ -153,7 +216,7 @@ function handleRenderWebAskPage(username, env) {
       background: #000;
       color: #fff;
       font-size: 20px;
-      font-weight: 800;
+      font-weight: 900;
       border: 0;
       cursor: pointer;
       margin-top: 14px;
@@ -169,6 +232,7 @@ function handleRenderWebAskPage(username, env) {
       font-weight: 800;
       color: #fff;
       text-align: center;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.3);
     }
     .get-own-btn {
       width: 100%;
@@ -190,7 +254,7 @@ function handleRenderWebAskPage(username, env) {
     .footer-links {
       margin-top: 28px;
       font-size: 13px;
-      color: rgba(255,255,255,0.7);
+      color: rgba(255,255,255,0.85);
       display: flex;
       gap: 16px;
     }
@@ -198,7 +262,9 @@ function handleRenderWebAskPage(username, env) {
     .status-msg {
       margin-top: 12px;
       font-size: 15px;
-      font-weight: 700;
+      font-weight: 800;
+      color: #22c55e;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.4);
     }
   </style>
 </head>
@@ -208,12 +274,13 @@ function handleRenderWebAskPage(username, env) {
       <div class="avatar">🐵</div>
       <div class="card-info">
         <div class="user-tag">@${username}</div>
-        <div class="prompt-text">send me anonymous messages!</div>
+        <div class="prompt-text">${theme.title}</div>
       </div>
+      <div class="theme-sticker">${theme.sticker}</div>
     </div>
     <div class="card-body">
       <textarea id="msgInput" placeholder="Send me an anonymous question or confession..."></textarea>
-      <button class="dice-btn" id="diceBtn" type="button" title="Shuffle prompt">🎲</button>
+      <button class="dice-btn" id="diceBtn" type="button" title="Shuffle prompt ideas">🎲</button>
     </div>
   </div>
 
@@ -246,6 +313,7 @@ function handleRenderWebAskPage(username, env) {
       'Drop your biggest confession...',
       'Rate my vibe 1-10 honestly',
       'Describe me in 3 emojis',
+      'Tere sath sab thik hai na?',
     ];
     let promptIndex = 0;
     const input = document.getElementById('msgInput');
@@ -274,7 +342,8 @@ function handleRenderWebAskPage(username, env) {
           body: JSON.stringify({
             recipient: '${username}',
             content: text,
-            prompt: 'send me anonymous messages!'
+            prompt: '${theme.title}',
+            slug: '${slug}'
           })
         });
         const data = await res.json();
@@ -309,7 +378,7 @@ function handleRenderWebAskPage(username, env) {
 // Handle POST /api/send: Rate Limit, Hash IP, Save to Supabase, Trigger FCM
 async function handleSendMessage(request, env) {
   try {
-    const { recipient, content, prompt } = await request.json();
+    const { recipient, content, prompt, slug } = await request.json();
     if (!recipient || !content) {
       return new Response(
         JSON.stringify({ error: 'Recipient and content are required' }),
@@ -374,6 +443,50 @@ async function handleSendMessage(request, env) {
     return new Response(JSON.stringify({ success: true }), {
       headers: { 'Content-Type': 'application/json' },
     });
+  } catch (err) {
+    return new Response(JSON.stringify({ error: err.message }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+}
+
+// Handle POST/GET /api/bot-question: Inject random simulated question into a user's inbox
+async function handleSendBotQuestion(request, env) {
+  try {
+    const url = new URL(request.url);
+    const recipient = url.searchParams.get('username') || 'user';
+    const customList = url.searchParams.get('questions');
+    const questions = customList ? customList.split('|') : RANDOM_BOT_QUESTIONS;
+
+    const randomQuestion = questions[Math.floor(Math.random() * questions.length)];
+
+    const supabaseUrl = env.SUPABASE_URL;
+    const supabaseKey = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY;
+
+    if (supabaseUrl && supabaseKey) {
+      await fetch(`${supabaseUrl}/rest/v1/messages`, {
+        method: 'POST',
+        headers: {
+          apikey: supabaseKey,
+          Authorization: `Bearer ${supabaseKey}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=representation',
+        },
+        body: JSON.stringify({
+          recipient_id: recipient.toLowerCase(),
+          prompt_text: 'send me anonymous messages!',
+          content: randomQuestion,
+          sender_ip_hash: 'bot_auto_simulated',
+          is_read: false,
+        }),
+      });
+    }
+
+    return new Response(
+      JSON.stringify({ success: true, deliveredQuestion: randomQuestion }),
+      { headers: { 'Content-Type': 'application/json' } }
+    );
   } catch (err) {
     return new Response(JSON.stringify({ error: err.message }), {
       status: 500,

@@ -3,12 +3,28 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 
-export const Header = ({ activeTab, onTabChange, onOpenSettings, unreadCount = 0 }) => {
+export const Header = ({
+  activeTab,
+  onTabChange,
+  onOpenSettings,
+  onOpenProfile,
+  avatarEmoji = '🐵',
+  unreadCount = 0,
+}) => {
   return (
     <View style={styles.container}>
-      {/* Left Lightning Icon */}
-      <TouchableOpacity style={styles.iconCircle} activeOpacity={0.7}>
-        <Text style={styles.lightningEmoji}>⚡</Text>
+      {/* Left Avatar Button -> Opens Profile Modal (Frame 36s/48s) */}
+      <TouchableOpacity
+        style={styles.avatarButton}
+        onPress={onOpenProfile}
+        activeOpacity={0.7}
+      >
+        <View style={styles.avatarInner}>
+          <Text style={styles.avatarEmojiText}>{avatarEmoji || '🐵'}</Text>
+        </View>
+        <View style={styles.lightningBadge}>
+          <Text style={styles.lightningBadgeText}>⚡</Text>
+        </View>
       </TouchableOpacity>
 
       {/* Center Tab Switcher */}
@@ -68,6 +84,44 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     backgroundColor: 'transparent',
   },
+  avatarButton: {
+    position: 'relative',
+    width: 44,
+    height: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarInner: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    borderWidth: 2,
+    borderColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarEmojiText: {
+    fontSize: 22,
+  },
+  lightningBadge: {
+    position: 'absolute',
+    bottom: -2,
+    right: -2,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#ffb300',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: '#121822',
+  },
+  lightningBadgeText: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#000',
+  },
   iconCircle: {
     width: 44,
     height: 44,
@@ -75,9 +129,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.12)',
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  lightningEmoji: {
-    fontSize: 20,
   },
   gearEmoji: {
     fontSize: 20,
