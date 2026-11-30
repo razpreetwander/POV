@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "POV",
+    "slug": "pov-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/ngl_pro.png",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "backgroundColor": "#cdd0ee"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "world.xsupreme.pov"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#cdd0ee"
+      },
+      "package": "world.xsupreme.pov",
+      "permissions": [
+        "INTERNET",
+        "POST_NOTIFICATIONS",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "scheme": "pov"
+  }
+}
