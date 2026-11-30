@@ -1,4 +1,4 @@
-name: Build Standalone Android APK
+name: Build Native Kotlin Android APK
 
 on:
   push:
@@ -7,73 +7,46 @@ on:
 
 jobs:
   build-apk:
-    name: Build Standalone Android APK
+    name: Build POV Android APK (Kotlin + Jetpack Compose)
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v3
-        with:
-          version: 9
-          run_install: false
-
-      - name: Install Dependencies
-        run: pnpm install --no-frozen-lockfile
-
-      - name: Setup Java JDK & Gradle Cache
+      - name: Setup Java JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
-          cache: 'gradle'
 
-      - name: Generate Android Native Project (Expo Prebuild)
-        run: pnpm exec expo prebuild --platform android --clean
+      - name: Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-      - name: Bundle Offline JavaScript Bundle (Embed in APK Assets)
+      - name: Build Release & Debug APKs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          mkdir -p android/app/src/main/assets
-          pnpm exec expo export:embed \
-            --platform android \
-            --entry-file index.js \
-            --bundle-output android/app/src/main/assets/index.android.bundle \
-            --assets-dest android/app/src/main/res \
-            --dev false
+          gradle assembleRelease --no-daemon
+          gradle assembleDebug --no-daemon
 
-      - name: Build Standalone APK (Release & Debug)
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleRelease -PbundleInDebug=true --no-daemon || ./gradlew assembleDebug -PbundleInDebug=true --no-daemon
-
-      - name: Package & Verify APK Contains index.android.bundle
+      - name: Package APK Output
         run: |
           mkdir -p build-output
-          if [ -f "android/app/build/outputs/apk/release/app-release.apk" ]; then
-            echo "Using Release APK"
-            cp android/app/build/outputs/apk/release/app-release.apk build-output/POV-v1.0.0.apk
-          elif [ -f "android/app/build/outputs/apk/debug/app-debug.apk" ]; then
-            echo "Using Debug APK with embedded bundle"
-            cp android/app/build/outputs/apk/debug/app-debug.apk build-output/POV-v1.0.0.apk
+          if [ -f "app/build/outputs/apk/release/app-release.apk" ]; then
+            cp app/build/outputs/apk/release/app-release.apk build-output/POV-v2.0.0.apk
+          elif [ -f "app/build/outputs/apk/debug/app-debug.apk" ]; then
+            cp app/build/outputs/apk/debug/app-debug.apk build-output/POV-v2.0.0.apk
           fi
-
-          echo "=== Verifying APK Content ==="
-          ls -lh build-output/POV-v1.0.0.apk
-          unzip -l build-output/POV-v1.0.0.apk | grep "assets/index.android.bundle"
-          echo "Verified: index.android.bundle is present in APK assets!"
+          ls -lh build-output/POV-v2.0.0.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: POV-Standalone-APK
-          path: build-output/POV-v1.0.0.apk
+          name: POV-Kotlin-APK
+          path: build-output/POV-v2.0.0.apk
           if-no-files-found: error
           retention-days: 30

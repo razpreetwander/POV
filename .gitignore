@@ -1,26 +1,22 @@
-# Dependencies
-node_modules/
-.pnpm-store/
+# Gradle & Android Studio
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+captures/
+.cxx/
 
-# Expo & Build artifacts
-.expo/
-dist/
-web-build/
+# Build output & keystores
 build-output/
 *.jks
+*.keystore
 *.p8
 *.p12
 *.key
-*.mobileprovision
-*.orig.*
 
 # Environment
 .env
 .env.local
 .env*.local
-
-# Logs
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
