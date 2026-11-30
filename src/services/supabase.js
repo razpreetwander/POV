@@ -1,7 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 
 // Configure with your project's Supabase credentials
-// Later these can be replaced with real Supabase project URL and anon key
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://your-project.supabase.co';
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'your-anon-key';
 
@@ -23,38 +22,57 @@ export const api = {
   // Check if username is available (a-z, 0-9, _)
   async checkUsernameAvailable(username) {
     if (!username || username.length < 3) return false;
+    const normalized = username.toLowerCase().trim();
     if (!isSupabaseConfigured()) {
-      // Offline / Local Mock validation
-      return !['admin', 'ngl', 'pov', 'official'].includes(username.toLowerCase());
+      return !['admin', 'pov', 'official', 'support', 'root'].includes(normalized);
     }
 
     try {
       const { data, error } = await supabase
         .from('profiles')
         .select('username')
-        .eq('username', username.toLowerCase())
+        .eq('username', normalized)
         .maybeSingle();
 
       if (error) throw error;
-      return !data; // Available if no profile exists
+      return !data;
     } catch (err) {
       console.warn('Supabase check error, fallback to allowed:', err.message);
       return true;
     }
   },
 
-  // Create or update profile
-  async saveProfile(username, avatarUrl = null, fcmToken = null) {
+  // Create or update profile (supports object or positional params)
+  async saveProfile(profileOrUsername, avatarUrl = null, fcmToken = null) {
+    const isObj = typeof profileOrUsername === 'object' && profileOrUsername !== null;
+    const rawUsername = isObj ? profileOrUsername.username : profileOrUsername;
+    const cleanUsername = (rawUsername || 'user').toLowerCase().trim();
+    const avatarEmoji = isObj ? (profileOrUsername.avatarEmoji || '🐵') : '🐵';
+    const avatarId = isObj ? (profileOrUsername.avatarId || 'monkey') : 'monkey';
+
     const profile = {
-      id: username.toLowerCase(),
-      username: username.toLowerCase(),
-      avatar_url: avatarUrl,
-      fcm_token: fcmToken,
+      id: cleanUsername,
+      username: cleanUsername,
+      avatar_url: isObj ? (profileOrUsername.avatarUrl || avatarEmoji) : (avatarUrl || avatarEmoji),
+      fcm_token: isObj ? (profileOrUsername.fcmToken || null) : fcmToken,
       updated_at: new Date().toISOString(),
     };
 
+    const clientProfile = {
+      ...profile,
+      avatarEmoji,
+      avatarId,
+      checklist: (isObj && profileOrUsername.checklist) || {
+        photoAdded: avatarId !== 'monkey',
+        linkShared: false,
+        replied: false,
+        instaBioAdded: false,
+        confessionShared: false,
+      },
+    };
+
     if (!isSupabaseConfigured()) {
-      return profile;
+      return clientProfile;
     }
 
     try {
@@ -65,10 +83,10 @@ export const api = {
         .single();
 
       if (error) throw error;
-      return data;
+      return { ...clientProfile, ...data };
     } catch (err) {
       console.warn('Failed saving profile to Supabase:', err.message);
-      return profile;
+      return clientProfile;
     }
   },
 

@@ -1,22 +1,34 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  ActivityIndicator,
+  TextInput,
+} from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 
 const CARD_GRADIENTS = [
   ['#ff007f', '#ff7b00'], // Sunset Neon
+  ['#2a2cb0', '#1a8be0'], // POV Signature Blue
   ['#8b5cf6', '#ec4899'], // Cyber Magenta
-  ['#06b6d4', '#3b82f6'], // Ocean Blue
   ['#10b981', '#06b6d4'], // Mint Cyan
   ['#1e1b4b', '#f59e0b'], // Midnight Gold
 ];
+
+const CARD_BODY_BGS = ['#181f2a', '#ffffff', '#1d1b4d'];
 
 export const ReplyCard = React.forwardRef(
   (
     {
       message,
       prompt,
+      replyText = '',
+      onChangeReplyText,
+      onSaveLocalReply,
       activeApp = 'instagram',
       isSharing = false,
       onWhoSentThis,
@@ -25,12 +37,20 @@ export const ReplyCard = React.forwardRef(
     ref
   ) => {
     const [gradientIndex, setGradientIndex] = useState(0);
+    const [bodyBgIndex, setBodyBgIndex] = useState(0);
+    const [isEditingReply, setIsEditingReply] = useState(false);
 
     const handleCycleGradient = () => {
       setGradientIndex((prev) => (prev + 1) % CARD_GRADIENTS.length);
     };
 
+    const handleCycleBodyBg = () => {
+      setBodyBgIndex((prev) => (prev + 1) % CARD_BODY_BGS.length);
+    };
+
     const currentGradient = CARD_GRADIENTS[gradientIndex];
+    const currentBodyBg = CARD_BODY_BGS[bodyBgIndex];
+    const isLightBody = currentBodyBg === '#ffffff';
 
     const getAppIcon = () => {
       switch (activeApp) {
@@ -46,7 +66,7 @@ export const ReplyCard = React.forwardRef(
 
     return (
       <View style={styles.container}>
-        {/* The Capture Area for Story Share */}
+        {/* The Capture Area for Story Share (Question + Answer Card) */}
         <View ref={ref} collapsable={false} style={styles.cardContainer}>
           {/* Top Header Card (Gradient) */}
           <LinearGradient
@@ -60,15 +80,50 @@ export const ReplyCard = React.forwardRef(
             </Text>
           </LinearGradient>
 
-          {/* Bottom Card Body (Dark Surface with Anonymous Message) */}
-          <View style={styles.bodyContainer}>
-            <Text style={styles.messageContent}>
+          {/* Bottom Card Body (Anonymous Message + Optional Reply) */}
+          <View style={[styles.bodyContainer, { backgroundColor: currentBodyBg }]}>
+            <Text
+              style={[
+                styles.messageContent,
+                { color: isLightBody ? '#0f172a' : colors.white },
+              ]}
+            >
               {message?.content || 'No message content'}
             </Text>
+
+            {!!replyText.trim() && (
+              <View
+                style={[
+                  styles.replyBubble,
+                  {
+                    backgroundColor: isLightBody
+                      ? 'rgba(42, 44, 176, 0.08)'
+                      : 'rgba(255, 255, 255, 0.09)',
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.replyBubbleLabel,
+                    { color: isLightBody ? '#2a2cb0' : '#60a5fa' },
+                  ]}
+                >
+                  MY REPLY
+                </Text>
+                <Text
+                  style={[
+                    styles.replyBubbleText,
+                    { color: isLightBody ? '#1e293b' : '#f8fafc' },
+                  ]}
+                >
+                  {replyText.trim()}
+                </Text>
+              </View>
+            )}
           </View>
         </View>
 
-        {/* Small Accessory Buttons (Color Wheel & Camera matching Frame 104s) */}
+        {/* Small Accessory Buttons (Gradient Color Wheel, Card Theme, Write Answer) */}
         <View style={styles.accessoriesRow}>
           <TouchableOpacity
             style={styles.accessoryCircle}
@@ -79,14 +134,46 @@ export const ReplyCard = React.forwardRef(
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.accessoryCircle}
-            onPress={handleCycleGradient}
+            onPress={handleCycleBodyBg}
             activeOpacity={0.7}
           >
-            <Text style={styles.accessoryEmoji}>📷</Text>
+            <Text style={styles.accessoryEmoji}>🌓</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.accessoryCircle,
+              isEditingReply && styles.accessoryCircleActive,
+            ]}
+            onPress={() => setIsEditingReply((prev) => !prev)}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.accessoryEmoji}>✍️</Text>
           </TouchableOpacity>
         </View>
 
-        {/* Who Sent This Button -> Opens Pro Paywall (Video Frame 108s) */}
+        {/* Reply Composer (Save locally or attach to Story Card) */}
+        {(isEditingReply || !!replyText.trim()) && (
+          <View style={styles.replyComposer}>
+            <TextInput
+              style={styles.replyInput}
+              value={replyText}
+              onChangeText={onChangeReplyText}
+              placeholder="Write your reply here..."
+              placeholderTextColor="rgba(255,255,255,0.4)"
+              multiline
+              maxLength={240}
+            />
+            <TouchableOpacity
+              style={styles.savePrivateBtn}
+              onPress={onSaveLocalReply}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.savePrivateText}>Save reply</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Who Sent This Button -> Opens POV PRO Paywall */}
         <TouchableOpacity
           style={styles.whoSentButton}
           onPress={onWhoSentThis}
@@ -95,7 +182,7 @@ export const ReplyCard = React.forwardRef(
           <Text style={styles.whoSentText}>Who sent this 👀</Text>
         </TouchableOpacity>
 
-        {/* App Reply Button (With Loading Spinner matching Video Frame 116s) */}
+        {/* Story Reply Button (With Loading Spinner) */}
         <TouchableOpacity
           style={styles.replyButton}
           onPress={onReply}
@@ -107,7 +194,7 @@ export const ReplyCard = React.forwardRef(
           ) : (
             <View style={styles.replyButtonInner}>
               <Text style={styles.appIcon}>{getAppIcon()}</Text>
-              <Text style={styles.replyButtonText}>reply</Text>
+              <Text style={styles.replyButtonText}>reply on story</Text>
             </View>
           )}
         </TouchableOpacity>
@@ -134,7 +221,7 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   headerGradient: {
-    paddingVertical: 32,
+    paddingVertical: 28,
     paddingHorizontal: 24,
     alignItems: 'center',
     justifyContent: 'center',
@@ -142,35 +229,57 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 36,
   },
   headerText: {
-    fontFamily: fonts.graphik || 'System',
-    fontSize: 26,
+    fontFamily: fonts.heading || 'System',
+    fontSize: 24,
     fontWeight: '900',
     color: colors.white,
     textAlign: 'center',
-    lineHeight: 32,
+    lineHeight: 30,
     textTransform: 'lowercase',
   },
   bodyContainer: {
-    paddingVertical: 44,
+    paddingVertical: 36,
     paddingHorizontal: 24,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#181f2a',
-    minHeight: 140,
+    minHeight: 130,
   },
   messageContent: {
-    fontFamily: fonts.graphik || 'System',
-    fontSize: 24,
+    fontFamily: fonts.heading || 'System',
+    fontSize: 23,
     fontWeight: '700',
     color: colors.white,
     textAlign: 'center',
-    lineHeight: 32,
+    lineHeight: 30,
+  },
+  replyBubble: {
+    marginTop: 18,
+    width: '100%',
+    borderRadius: 18,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+  replyBubbleLabel: {
+    fontFamily: fonts.heading || 'System',
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 1,
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  replyBubbleText: {
+    fontFamily: fonts.heading || 'System',
+    fontSize: 17,
+    fontWeight: '700',
+    textAlign: 'center',
+    lineHeight: 22,
   },
   accessoriesRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 16,
-    marginVertical: 18,
+    marginVertical: 16,
   },
   accessoryCircle: {
     width: 46,
@@ -179,14 +288,49 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.1)',
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+  },
+  accessoryCircleActive: {
+    borderColor: '#3b82f6',
+    backgroundColor: 'rgba(59, 130, 246, 0.25)',
   },
   accessoryEmoji: {
     fontSize: 22,
   },
+  replyComposer: {
+    width: '88%',
+    backgroundColor: '#1a2230',
+    borderRadius: 20,
+    padding: 12,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+  },
+  replyInput: {
+    color: colors.white,
+    fontFamily: fonts.body || 'System',
+    fontSize: 16,
+    minHeight: 54,
+    textAlignVertical: 'top',
+  },
+  savePrivateBtn: {
+    alignSelf: 'flex-end',
+    backgroundColor: '#2a2cb0',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    marginTop: 8,
+  },
+  savePrivateText: {
+    color: colors.white,
+    fontWeight: '800',
+    fontSize: 13,
+  },
   whoSentButton: {
     width: '88%',
-    height: 60,
-    borderRadius: 30,
+    height: 58,
+    borderRadius: 29,
     backgroundColor: '#ff3366',
     justifyContent: 'center',
     alignItems: 'center',
@@ -198,15 +342,15 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   whoSentText: {
-    fontFamily: fonts.graphik || 'System',
-    fontSize: 20,
+    fontFamily: fonts.heading || 'System',
+    fontSize: 19,
     fontWeight: '800',
     color: colors.white,
   },
   replyButton: {
     width: '88%',
-    height: 60,
-    borderRadius: 30,
+    height: 58,
+    borderRadius: 29,
     backgroundColor: '#0a0d12',
     justifyContent: 'center',
     alignItems: 'center',
@@ -222,8 +366,8 @@ const styles = StyleSheet.create({
     fontSize: 20,
   },
   replyButtonText: {
-    fontFamily: fonts.graphik || 'System',
-    fontSize: 20,
+    fontFamily: fonts.heading || 'System',
+    fontSize: 19,
     fontWeight: '800',
     color: colors.white,
   },

@@ -50,7 +50,7 @@ export const storage = {
       if (data) {
         return JSON.parse(data);
       }
-      // Initial sample messages for preview
+      // Initial sample messages for first launch
       const initial = [
         {
           id: 'msg_sample_1',
@@ -59,6 +59,7 @@ export const storage = {
           created_at: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
           is_read: false,
           sender_ip_hash: 'sample_hash_1',
+          reply_text: null,
         },
         {
           id: 'msg_sample_2',
@@ -67,6 +68,7 @@ export const storage = {
           created_at: new Date(Date.now() - 1000 * 60 * 60).toISOString(),
           is_read: false,
           sender_ip_hash: 'sample_hash_2',
+          reply_text: null,
         },
         {
           id: 'msg_sample_3',
@@ -75,12 +77,43 @@ export const storage = {
           created_at: new Date(Date.now() - 1000 * 60 * 60 * 3).toISOString(),
           is_read: true,
           sender_ip_hash: 'sample_hash_3',
+          reply_text: null,
         },
       ];
       await this.saveMessages(initial);
       return initial;
     } catch (e) {
       console.error('Failed getting messages', e);
+      return [];
+    }
+  },
+
+  async markMessageRead(messageId) {
+    try {
+      const messages = await this.getMessages();
+      const updated = messages.map((m) =>
+        m.id === messageId ? { ...m, is_read: true } : m
+      );
+      await this.saveMessages(updated);
+      return updated;
+    } catch (e) {
+      console.error('Failed marking message read', e);
+      return [];
+    }
+  },
+
+  async saveMessageReply(messageId, replyText) {
+    try {
+      const messages = await this.getMessages();
+      const updated = messages.map((m) =>
+        m.id === messageId
+          ? { ...m, is_read: true, reply_text: replyText, replied_at: new Date().toISOString() }
+          : m
+      );
+      await this.saveMessages(updated);
+      return updated;
+    } catch (e) {
+      console.error('Failed saving message reply', e);
       return [];
     }
   },
@@ -108,6 +141,18 @@ export const storage = {
       return blocked;
     } catch (e) {
       console.error('Failed blocking sender', e);
+      return [];
+    }
+  },
+
+  async unblockSender(senderHash) {
+    try {
+      const blocked = await this.getBlockedSenders();
+      const filtered = blocked.filter((h) => h !== senderHash);
+      await AsyncStorage.setItem(KEYS.BLOCKED_SENDERS, JSON.stringify(filtered));
+      return filtered;
+    } catch (e) {
+      console.error('Failed unblocking sender', e);
       return [];
     }
   },

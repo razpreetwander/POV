@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -6,10 +6,24 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-  SafeAreaView,
+  Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import { sharing } from '../services/sharing';
+
+const AVATAR_OPTIONS = [
+  { id: 'monkey', emoji: '🐵', label: 'Monkey' },
+  { id: 'cat', emoji: '🐱', label: 'Cool Cat' },
+  { id: 'panda', emoji: '🐼', label: 'Panda' },
+  { id: 'lion', emoji: '🦁', label: 'Lion' },
+  { id: 'fox', emoji: '🦊', label: 'Fox' },
+  { id: 'unicorn', emoji: '🦄', label: 'Unicorn' },
+  { id: 'bear', emoji: '🐻', label: 'Bear' },
+  { id: 'ghost', emoji: '👻', label: 'Ghost' },
+  { id: 'lightning', emoji: '⚡', label: 'Lightning' },
+];
 
 export const ProfileModal = ({
   visible,
@@ -18,14 +32,18 @@ export const ProfileModal = ({
   avatarEmoji = '🐵',
   checklist = {
     photoAdded: true,
-    linkShared: true,
+    linkShared: false,
     replied: false,
     instaBioAdded: false,
     confessionShared: false,
   },
   onSelectGameMode,
-  onPickAvatar,
+  onUpdateAvatar,
+  onToggleChecklistItem,
+  onGoToInbox,
 }) => {
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
+
   // Calculate total score percentage
   let score = 0;
   if (checklist.photoAdded) score += 10;
@@ -33,6 +51,22 @@ export const ProfileModal = ({
   if (checklist.replied) score += 20;
   if (checklist.instaBioAdded) score += 10;
   if (checklist.confessionShared) score += 30;
+
+  const handleCopyBioLink = async () => {
+    const link = await sharing.copyLink(username || 'user');
+    if (onToggleChecklistItem) onToggleChecklistItem('instaBioAdded', true);
+    Alert.alert(
+      'Bio Link Copied! 📋',
+      `Copied ${link} to clipboard. Paste it into your Instagram bio website link!`
+    );
+  };
+
+  const handleShareLinkTask = async () => {
+    await sharing.copyLink(username || 'user');
+    if (onToggleChecklistItem) onToggleChecklistItem('linkShared', true);
+    Alert.alert('Link Copied!', 'Now share your link card on your story to earn +30%!');
+    onClose();
+  };
 
   return (
     <Modal
@@ -43,14 +77,18 @@ export const ProfileModal = ({
     >
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.container}>
-          {/* Top Bar (Matching Frame 48s) */}
+          {/* Top Bar */}
           <View style={styles.header}>
             <TouchableOpacity onPress={onClose} style={styles.backButton} activeOpacity={0.7}>
               <Text style={styles.backArrow}>‹</Text>
             </TouchableOpacity>
             <Text style={styles.headerTitle}>Profile</Text>
-            <TouchableOpacity style={styles.viewBadge} activeOpacity={0.7}>
-              <Text style={styles.viewEye}>👁️</Text>
+            <TouchableOpacity
+              style={styles.viewBadge}
+              onPress={() => setShowAvatarPicker((prev) => !prev)}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.viewEye}>{avatarEmoji || '🐵'}</Text>
             </TouchableOpacity>
           </View>
 
@@ -58,10 +96,36 @@ export const ProfileModal = ({
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
+            {/* Inline Avatar Picker when toggled */}
+            {showAvatarPicker && (
+              <View style={styles.avatarPickerBox}>
+                <Text style={styles.avatarPickerTitle}>Choose Your Avatar</Text>
+                <View style={styles.avatarGrid}>
+                  {AVATAR_OPTIONS.map((item) => {
+                    const selected = item.emoji === avatarEmoji;
+                    return (
+                      <TouchableOpacity
+                        key={item.id}
+                        style={[styles.avatarChip, selected && styles.avatarChipSelected]}
+                        onPress={() => {
+                          if (onUpdateAvatar) onUpdateAvatar(item.emoji, item.id);
+                          setShowAvatarPicker(false);
+                        }}
+                      >
+                        <Text style={styles.avatarChipEmoji}>{item.emoji}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
+
             {/* Encouragement Banner */}
             <View style={styles.banner}>
               <Text style={styles.bannerText}>
-                Awesome! You just shared your first link—way to go!
+                {score >= 100
+                  ? '🔥 Legend! Your POV profile is 100% complete!'
+                  : 'Complete your POV basics below to unlock maximum replies!'}
               </Text>
             </View>
 
@@ -84,7 +148,7 @@ export const ProfileModal = ({
             {/* Task 1: Add profile photo */}
             <TouchableOpacity
               style={styles.taskCard}
-              onPress={onPickAvatar}
+              onPress={() => setShowAvatarPicker(true)}
               activeOpacity={0.7}
             >
               <View style={styles.taskLeft}>
@@ -104,10 +168,14 @@ export const ProfileModal = ({
             </TouchableOpacity>
 
             {/* Task 2: Share anonymous link */}
-            <View style={styles.taskCard}>
+            <TouchableOpacity
+              style={styles.taskCard}
+              onPress={handleShareLinkTask}
+              activeOpacity={0.7}
+            >
               <View style={styles.taskLeft}>
                 <View style={[styles.checkCircle, checklist.linkShared && styles.checkDone]}>
-                  <Text style={styles.checkText}>{checklist.linkShared ? '✓' : ''}</Text>
+                  <Text style={styles.checkText}>{checklist.linkShared ? '✓' : '🔗'}</Text>
                 </View>
                 <Text style={[styles.taskLabel, checklist.linkShared && styles.taskLabelDone]}>
                   Share anonymous link
@@ -119,13 +187,20 @@ export const ProfileModal = ({
                 </View>
                 <Text style={styles.arrowIcon}>›</Text>
               </View>
-            </View>
+            </TouchableOpacity>
 
             {/* Task 3: Reply to a message */}
-            <View style={styles.taskCard}>
+            <TouchableOpacity
+              style={styles.taskCard}
+              onPress={() => {
+                onClose();
+                if (onGoToInbox) onGoToInbox();
+              }}
+              activeOpacity={0.7}
+            >
               <View style={styles.taskLeft}>
                 <View style={[styles.checkCircle, checklist.replied && styles.checkDone]}>
-                  <Text style={styles.checkText}>{checklist.replied ? '✓' : '🔒'}</Text>
+                  <Text style={styles.checkText}>{checklist.replied ? '✓' : '💬'}</Text>
                 </View>
                 <Text style={[styles.taskLabel, checklist.replied && styles.taskLabelDone]}>
                   Reply to a message
@@ -137,10 +212,14 @@ export const ProfileModal = ({
                 </View>
                 <Text style={styles.arrowIcon}>›</Text>
               </View>
-            </View>
+            </TouchableOpacity>
 
             {/* Task 4: Add link to your Insta bio */}
-            <View style={styles.taskCard}>
+            <TouchableOpacity
+              style={styles.taskCard}
+              onPress={handleCopyBioLink}
+              activeOpacity={0.7}
+            >
               <View style={styles.taskLeft}>
                 <View style={[styles.checkCircle, checklist.instaBioAdded && styles.checkDone]}>
                   <Text style={styles.checkText}>{checklist.instaBioAdded ? '✓' : '⭕'}</Text>
@@ -155,17 +234,17 @@ export const ProfileModal = ({
                 </View>
                 <Text style={styles.arrowIcon}>›</Text>
               </View>
-            </View>
+            </TouchableOpacity>
 
             {/* Section: Level up your hustle! */}
             <View style={[styles.sectionHeader, { marginTop: 28 }]}>
               <Text style={styles.sectionTitle}>↗️ Level up your hustle!</Text>
             </View>
 
-            {/* Confessions Game Card (Frame 48s) */}
+            {/* Confessions Game Card */}
             <View style={styles.confessionsCard}>
               <View style={styles.confessionsTop}>
-                <Text style={styles.lockIcon}>🔒</Text>
+                <Text style={styles.lockIcon}>{checklist.confessionShared ? '🔓' : '🔒'}</Text>
                 <View style={styles.bonusBadgeOrange}>
                   <Text style={styles.bonusTextOrange}>+30%</Text>
                 </View>
@@ -177,6 +256,7 @@ export const ProfileModal = ({
               <TouchableOpacity
                 style={styles.shareGameButton}
                 onPress={() => {
+                  if (onToggleChecklistItem) onToggleChecklistItem('confessionShared', true);
                   if (onSelectGameMode) onSelectGameMode('CONF');
                   onClose();
                 }}
@@ -222,7 +302,7 @@ const styles = StyleSheet.create({
     marginTop: -4,
   },
   headerTitle: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 20,
     fontWeight: '800',
     color: colors.white,
@@ -230,6 +310,8 @@ const styles = StyleSheet.create({
   viewBadge: {
     width: 40,
     height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.12)',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -240,6 +322,45 @@ const styles = StyleSheet.create({
     padding: 18,
     paddingBottom: 40,
   },
+  avatarPickerBox: {
+    backgroundColor: '#161e2b',
+    borderRadius: 22,
+    padding: 16,
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(59, 130, 246, 0.4)',
+  },
+  avatarPickerTitle: {
+    fontFamily: fonts.heading || 'System',
+    fontSize: 15,
+    fontWeight: '800',
+    color: colors.white,
+    marginBottom: 12,
+    textAlign: 'center',
+  },
+  avatarGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  avatarChip: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  avatarChipSelected: {
+    borderColor: '#3b82f6',
+    backgroundColor: 'rgba(59, 130, 246, 0.25)',
+  },
+  avatarChipEmoji: {
+    fontSize: 26,
+  },
   banner: {
     backgroundColor: '#fed7aa',
     borderRadius: 20,
@@ -248,7 +369,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   bannerText: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 15,
     fontWeight: '700',
     color: '#7c2d12',
@@ -267,13 +388,13 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   progressLabel: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 14,
     fontWeight: '700',
     color: 'rgba(255, 255, 255, 0.7)',
   },
   progressPercent: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 16,
     fontWeight: '900',
     color: colors.white,
@@ -293,7 +414,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   sectionTitle: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 17,
     fontWeight: '800',
     color: colors.white,
@@ -330,13 +451,14 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   taskLabel: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 16,
     fontWeight: '700',
     color: colors.white,
   },
   taskLabelDone: {
-    color: 'rgba(255, 255, 255, 0.45)',
+    color: 'rgba(255, 255, 255, 0.5)',
+    textDecorationLine: 'line-through',
   },
   taskRight: {
     flexDirection: 'row',
@@ -350,7 +472,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   bonusText: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 12,
     fontWeight: '800',
     color: '#f472b6',
@@ -381,7 +503,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   bonusTextOrange: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 12,
     fontWeight: '800',
     color: '#ea580c',
@@ -394,7 +516,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   confessionsDesc: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 14,
     fontWeight: '600',
     color: '#475569',
@@ -403,13 +525,13 @@ const styles = StyleSheet.create({
   },
   shareGameButton: {
     alignSelf: 'flex-start',
-    backgroundColor: '#64748b',
+    backgroundColor: '#1e40af',
     borderRadius: 18,
     paddingVertical: 10,
     paddingHorizontal: 18,
   },
   shareGameButtonText: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 14,
     fontWeight: '800',
     color: colors.white,

@@ -1,17 +1,18 @@
 # POV — Anonymous Q&A Android App
 
-POV is a Gen-Z anonymous questions and answers platform inspired by NGL. Users can claim a `@username`, generate customizable holographic story cards, share their personal link (`pov.xsupreme.world/@username`), receive real-time anonymous messages, and share beautiful reply cards directly to Instagram Stories, Snapchat, and WhatsApp.
+POV is a Gen-Z anonymous questions and answers Android app & web platform (`pov.xsupreme.world/@username`). Users can claim a `@username`, pick a custom avatar, generate multi-theme holographic and pixel story cards, receive real-time anonymous messages, write answers, and share custom story cards directly to Instagram Stories, Snapchat, and WhatsApp.
 
 ---
 
 ## 📱 Features
 
-- **Onboarding & Username Claim**: Instant registration with debounced availability check (`a-z`, `0-9`, `_`).
-- **Play (Story Generator)**: Iridescent holographic cards with customizable prompts, shuffle dice (🎲), avatar with edit badge, and one-tap **Copy link** / **Share!** to Instagram Stories.
-- **Inbox Feed**: Real-time incoming messages, unread badge indicators, time-elapsed timestamps, and animated empty states.
-- **Message Viewer & Story Reply**: Two-tone reply cards rendered directly into shareable images using `react-native-view-shot`.
-- **Safety & Moderation (Play Store Mandate)**: Delete message, Block sender (IP hash blacklist), and Report message options sheet.
-- **Settings & Profile**: Personal link copy, push notifications toggle, blocked count, privacy policy, terms of service, and account deletion.
+- **Onboarding & Avatar Picker**: Username registration with live availability check (`a-z`, `0-9`, `_`) and Gen-Z avatar selector.
+- **Play (Multi-Theme Story Generator)**: 5 dynamic themes (`/PUB`, `/PIX`, `/CONF`, `/CRUSH`, `/ROAST`) with customizable prompts, dice switcher (🎲), and one-tap **Copy link** / **Share!** to Instagram Stories.
+- **Gamified Profile Checklist**: Profile strength progress bar (`+10%`, `+30%`, `+20%`) with interactive avatar change, bio link copy, and Confessions mode.
+- **Inbox Feed**: Real-time incoming messages, unread dot indicators, relative timestamps, and empty states.
+- **Message Viewer & Story Reply**: Type your reply, save privately on device, or export combined question + reply cards into Instagram/Snapchat/WhatsApp stories using `react-native-view-shot`.
+- **Safety & Moderation**: Delete message, Block/Unblock sender (IP hash blacklist), and Report message options sheet.
+- **Settings & Account**: Personal link copy & share, push notifications toggle, blocked senders manager, privacy policy, terms of service, and account deletion.
 
 ---
 
@@ -21,8 +22,8 @@ POV is a Gen-Z anonymous questions and answers platform inspired by NGL. Users c
 - **Backend & Database**: Supabase (PostgreSQL, Realtime pub/sub, Row Level Security)
 - **Local Storage**: AsyncStorage for offline-first caching
 - **Edge Routing & Web Asking**: Cloudflare Worker (`pov.xsupreme.world/@username`)
-- **Typography**: `Pixelify Sans`, `Lilita One`, `Inter`, `Gasoek One`, `Graphik`
-- **Branding**: Gen-Z palette (`#cdd0ee`, `#2a2cb0`, `#1a8be0`, `#1d1b4d`)
+- **Typography**: `Pixelify Sans`, `Lilita One`, `Inter`, `Gasoek One`
+- **Branding**: Gen-Z blue palette (`#cdd0ee`, `#2a2cb0`, `#1a8be0`, `#1d1b4d`)
 
 ---
 

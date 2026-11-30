@@ -4,7 +4,6 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as Font from 'expo-font';
 
-import { colors } from './src/theme/colors';
 import { storage } from './src/services/storage';
 
 // Screens
@@ -15,12 +14,12 @@ import { MessageDetailScreen } from './src/screens/MessageDetailScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 
 export default function App() {
-  const [fontsLoaded, setFontsLoaded] = useState(false);
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
   // Navigation states: 'play' | 'inbox' | 'detail' | 'settings'
   const [currentScreen, setCurrentScreen] = useState('play');
+  const [previousTab, setPreviousTab] = useState('play');
   const [selectedMessage, setSelectedMessage] = useState(null);
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -28,31 +27,25 @@ export default function App() {
   useEffect(() => {
     async function prepare() {
       try {
-        // Load fonts extracted from assets
         await Font.loadAsync({
           'PixelifySans-Regular': require('./assets/fonts/PixelifySans-Regular.ttf'),
           'LilitaOne-Regular': require('./assets/fonts/LilitaOne-Regular.ttf'),
           'Inter-Variable': require('./assets/fonts/Inter-Variable.ttf'),
-          'Graphik-Bold': require('./assets/fonts/Graphik-Bold.ttf'),
           'GasoekOne-Regular': require('./assets/fonts/GasoekOne-Regular.ttf'),
         }).catch((err) => {
           console.warn('Non-blocking font load warning:', err.message);
         });
 
-        // Load cached user profile
         const savedProfile = await storage.getProfile();
         if (savedProfile?.username) {
           setUser(savedProfile);
         }
 
-        // Check unread messages count
         const messages = await storage.getMessages();
-        const unread = messages.filter((m) => !m.is_read).length;
-        setUnreadCount(unread);
+        setUnreadCount(messages.filter((m) => !m.is_read).length);
       } catch (e) {
         console.warn('Init error:', e);
       } finally {
-        setFontsLoaded(true);
         setIsLoading(false);
       }
     }
@@ -60,40 +53,74 @@ export default function App() {
     prepare();
   }, []);
 
-  // Handler when user finishes onboarding
   const handleOnboardingComplete = (newProfile) => {
     setUser(newProfile);
     setCurrentScreen('play');
+    setPreviousTab('play');
   };
 
-  // Handler when user selects a message to view
+  const handleUpdateUser = async (patch) => {
+    setUser((prev) => {
+      const next = { ...(prev || {}), ...patch };
+      storage.saveProfile(next);
+      return next;
+    });
+  };
+
+  const handleMessagesChanged = (messagesList) => {
+    setUnreadCount(messagesList.filter((m) => !m.is_read).length);
+  };
+
+  const handleTabChange = (tab) => {
+    setPreviousTab(tab);
+    setCurrentScreen(tab);
+  };
+
+  const handleOpenSettings = () => {
+    if (currentScreen === 'play' || currentScreen === 'inbox') {
+      setPreviousTab(currentScreen);
+    }
+    setCurrentScreen('settings');
+  };
+
   const handleSelectMessage = (message) => {
     setSelectedMessage(message);
     setCurrentScreen('detail');
   };
 
-  // Handler when a message is deleted from detail view
-  const handleMessageDeleted = (deletedId) => {
-    // Return to inbox
+  const handleMessageDeleted = async () => {
+    const messages = await storage.getMessages();
+    handleMessagesChanged(messages);
     setCurrentScreen('inbox');
   };
 
-  // Handler for logout / account delete
+  const handleMessageReplied = async () => {
+    handleUpdateUser({
+      checklist: {
+        ...(user?.checklist || {}),
+        replied: true,
+      },
+    });
+    const messages = await storage.getMessages();
+    handleMessagesChanged(messages);
+  };
+
   const handleLogout = async () => {
     await storage.clearProfile();
     setUser(null);
     setCurrentScreen('play');
+    setPreviousTab('play');
   };
 
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#ff007f" />
+        <ActivityIndicator size="large" color="#1a8be0" />
       </View>
     );
   }
 
-  // Not logged in -> Show Onboarding / Username Registration
+  // Not logged in -> Show Onboarding / Username Registration / Avatar Picker
   if (!user) {
     return (
       <SafeAreaProvider>
@@ -103,7 +130,6 @@ export default function App() {
     );
   }
 
-  // Main App Navigation
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
@@ -111,8 +137,9 @@ export default function App() {
         {currentScreen === 'play' && (
           <PlayScreen
             user={user}
-            onTabChange={(tab) => setCurrentScreen(tab)}
-            onOpenSettings={() => setCurrentScreen('settings')}
+            onTabChange={handleTabChange}
+            onOpenSettings={handleOpenSettings}
+            onUpdateUser={handleUpdateUser}
             unreadCount={unreadCount}
           />
         )}
@@ -120,9 +147,11 @@ export default function App() {
         {currentScreen === 'inbox' && (
           <InboxScreen
             user={user}
-            onTabChange={(tab) => setCurrentScreen(tab)}
-            onOpenSettings={() => setCurrentScreen('settings')}
+            onTabChange={handleTabChange}
+            onOpenSettings={handleOpenSettings}
             onSelectMessage={handleSelectMessage}
+            onUpdateUser={handleUpdateUser}
+            onMessagesChanged={handleMessagesChanged}
             unreadCount={unreadCount}
           />
         )}
@@ -132,13 +161,14 @@ export default function App() {
             message={selectedMessage}
             onBack={() => setCurrentScreen('inbox')}
             onMessageDeleted={handleMessageDeleted}
+            onMessageReplied={handleMessageReplied}
           />
         )}
 
         {currentScreen === 'settings' && (
           <SettingsScreen
             user={user}
-            onBack={() => setCurrentScreen('play')}
+            onBack={() => setCurrentScreen(previousTab)}
             onLogout={handleLogout}
           />
         )}

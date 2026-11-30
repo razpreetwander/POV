@@ -8,15 +8,19 @@ import {
   Alert,
   ScrollView,
   Linking,
+  Modal,
 } from 'react-native';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { storage } from '../services/storage';
 import { sharing } from '../services/sharing';
+import { ProModal } from '../components/ProModal';
 
 export const SettingsScreen = ({ user, onBack, onLogout }) => {
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const [blockedSendersCount, setBlockedSendersCount] = useState(0);
+  const [blockedSenders, setBlockedSenders] = useState([]);
+  const [showBlockedModal, setShowBlockedModal] = useState(false);
+  const [showProModal, setShowProModal] = useState(false);
 
   useEffect(() => {
     const loadSettings = async () => {
@@ -24,7 +28,7 @@ export const SettingsScreen = ({ user, onBack, onLogout }) => {
       setNotificationsEnabled(settings.notifications ?? true);
 
       const blocked = await storage.getBlockedSenders();
-      setBlockedSendersCount(blocked.length);
+      setBlockedSenders(blocked);
     };
     loadSettings();
   }, []);
@@ -37,6 +41,18 @@ export const SettingsScreen = ({ user, onBack, onLogout }) => {
   const handleCopyLink = async () => {
     await sharing.copyLink(user?.username || 'user');
     Alert.alert('Copied!', 'Your POV link was copied to your clipboard.');
+  };
+
+  const handleShareProfileLink = async () => {
+    const link = sharing.getUserLink(user?.username || 'user');
+    await sharing.shareLinkOrImage({
+      message: `Send me anonymous messages on POV! 👀\n${link}`,
+    });
+  };
+
+  const handleUnblockSender = async (hash) => {
+    const updated = await storage.unblockSender(hash);
+    setBlockedSenders(updated);
   };
 
   const handleDeleteAccount = () => {
@@ -73,18 +89,41 @@ export const SettingsScreen = ({ user, onBack, onLogout }) => {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* User Profile Card */}
         <View style={styles.card}>
+          <Text style={styles.avatarLarge}>{user?.avatarEmoji || '🐵'}</Text>
           <Text style={styles.username}>@{user?.username || 'user'}</Text>
           <Text style={styles.linkText}>
             pov.xsupreme.world/@{user?.username || 'user'}
           </Text>
-          <TouchableOpacity
-            style={styles.copyButton}
-            onPress={handleCopyLink}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.copyButtonText}>Copy Link</Text>
-          </TouchableOpacity>
+          <View style={styles.cardButtonsRow}>
+            <TouchableOpacity
+              style={styles.copyButton}
+              onPress={handleCopyLink}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.copyButtonText}>Copy Link</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.copyButton, styles.shareButtonPrimary]}
+              onPress={handleShareProfileLink}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.copyButtonText}>Share Link</Text>
+            </TouchableOpacity>
+          </View>
         </View>
+
+        {/* POV PRO Membership Card */}
+        <TouchableOpacity
+          style={styles.proBanner}
+          onPress={() => setShowProModal(true)}
+          activeOpacity={0.85}
+        >
+          <View style={styles.proBannerLeft}>
+            <Text style={styles.proBadge}>POV PRO</Text>
+            <Text style={styles.proSub}>Unlock Sender Hints & Exclusive Games</Text>
+          </View>
+          <Text style={styles.chevron}>›</Text>
+        </TouchableOpacity>
 
         {/* Preferences Section */}
         <Text style={styles.sectionHeader}>Preferences</Text>
@@ -99,10 +138,17 @@ export const SettingsScreen = ({ user, onBack, onLogout }) => {
             />
           </View>
           <View style={styles.divider} />
-          <View style={styles.row}>
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => setShowBlockedModal(true)}
+            activeOpacity={0.7}
+          >
             <Text style={styles.rowLabel}>Blocked Senders</Text>
-            <Text style={styles.rowValue}>{blockedSendersCount}</Text>
-          </View>
+            <View style={styles.rowRight}>
+              <Text style={styles.rowValue}>{blockedSenders.length}</Text>
+              <Text style={styles.chevron}>›</Text>
+            </View>
+          </TouchableOpacity>
         </View>
 
         {/* Legal & About Section */}
@@ -147,6 +193,52 @@ export const SettingsScreen = ({ user, onBack, onLogout }) => {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      {/* Blocked Senders Management Modal */}
+      <Modal
+        visible={showBlockedModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowBlockedModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Blocked Senders</Text>
+              <TouchableOpacity onPress={() => setShowBlockedModal(false)}>
+                <Text style={styles.modalClose}>Done</Text>
+              </TouchableOpacity>
+            </View>
+            {blockedSenders.length === 0 ? (
+              <Text style={styles.emptyBlockedText}>
+                You haven't blocked any senders yet.
+              </Text>
+            ) : (
+              <ScrollView style={{ maxHeight: 300 }}>
+                {blockedSenders.map((hash, idx) => (
+                  <View key={hash} style={styles.blockedRow}>
+                    <Text style={styles.blockedLabel}>
+                      Anonymous Sender #{idx + 1}
+                    </Text>
+                    <TouchableOpacity
+                      style={styles.unblockBtn}
+                      onPress={() => handleUnblockSender(hash)}
+                    >
+                      <Text style={styles.unblockBtnText}>Unblock</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
+
+      {/* POV PRO Modal */}
+      <ProModal
+        visible={showProModal}
+        onClose={() => setShowProModal(false)}
+      />
     </View>
   );
 };
@@ -175,7 +267,7 @@ const styles = StyleSheet.create({
     fontWeight: '300',
   },
   headerTitle: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 20,
     fontWeight: '800',
     color: colors.white,
@@ -191,8 +283,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginVertical: 12,
   },
+  avatarLarge: {
+    fontSize: 42,
+    marginBottom: 6,
+  },
   username: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 24,
     fontWeight: '800',
     color: colors.white,
@@ -204,20 +300,52 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginBottom: 16,
   },
+  cardButtonsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
   copyButton: {
     paddingVertical: 10,
-    paddingHorizontal: 28,
+    paddingHorizontal: 22,
     borderRadius: 20,
     backgroundColor: 'rgba(255, 255, 255, 0.1)',
   },
+  shareButtonPrimary: {
+    backgroundColor: '#2a2cb0',
+  },
   copyButtonText: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 15,
     fontWeight: '700',
     color: colors.white,
   },
+  proBanner: {
+    backgroundColor: '#ff0055',
+    borderRadius: 20,
+    paddingVertical: 16,
+    paddingHorizontal: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4,
+  },
+  proBannerLeft: {
+    flex: 1,
+  },
+  proBadge: {
+    fontFamily: fonts.logo || 'System',
+    fontSize: 18,
+    fontWeight: '900',
+    color: colors.white,
+  },
+  proSub: {
+    fontFamily: fonts.body || 'System',
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.9)',
+    marginTop: 2,
+  },
   sectionHeader: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 14,
     fontWeight: '700',
     color: 'rgba(255, 255, 255, 0.45)',
@@ -239,20 +367,25 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     paddingHorizontal: 18,
   },
+  rowRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   rowLabel: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 16,
     fontWeight: '600',
     color: colors.white,
   },
   rowLabelWarning: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 16,
     fontWeight: '700',
     color: '#fbbf24',
   },
   rowLabelDanger: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 16,
     fontWeight: '700',
     color: '#ef4444',
@@ -264,11 +397,69 @@ const styles = StyleSheet.create({
   },
   chevron: {
     fontSize: 22,
-    color: 'rgba(255, 255, 255, 0.3)',
+    color: 'rgba(255, 255, 255, 0.4)',
   },
   divider: {
     height: 1,
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
     marginLeft: 18,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: '#1c2432',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    padding: 20,
+    paddingBottom: 36,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: colors.white,
+  },
+  modalClose: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#60a5fa',
+  },
+  emptyBlockedText: {
+    color: 'rgba(255,255,255,0.55)',
+    textAlign: 'center',
+    paddingVertical: 24,
+    fontSize: 15,
+  },
+  blockedRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.06)',
+  },
+  blockedLabel: {
+    color: colors.white,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  unblockBtn: {
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  unblockBtnText: {
+    color: colors.white,
+    fontSize: 13,
+    fontWeight: '700',
   },
 });

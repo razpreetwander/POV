@@ -8,7 +8,6 @@ import {
   ScrollView,
 } from 'react-native';
 import { colors } from '../theme/colors';
-import { fonts } from '../theme/fonts';
 import { ReplyCard } from '../components/ReplyCard';
 import { ModerationSheet } from '../components/ModerationSheet';
 import { ProModal } from '../components/ProModal';
@@ -16,39 +15,65 @@ import { sharing } from '../services/sharing';
 import { storage } from '../services/storage';
 import { api } from '../services/supabase';
 
-export const MessageDetailScreen = ({ message, onBack, onMessageDeleted }) => {
+export const MessageDetailScreen = ({
+  message,
+  onBack,
+  onMessageDeleted,
+  onMessageReplied,
+}) => {
   const [activeApp, setActiveApp] = useState('instagram'); // 'instagram' | 'snapchat' | 'whatsapp'
+  const [replyText, setReplyText] = useState(message?.reply_text || '');
   const [isOptionsVisible, setIsOptionsVisible] = useState(false);
   const [isProModalVisible, setIsProModalVisible] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const cardRef = useRef(null);
 
+  const handleSaveLocalReply = async () => {
+    const trimmed = replyText.trim();
+    if (!trimmed) {
+      Alert.alert('Reply Empty', 'Please type your reply first.');
+      return;
+    }
+    await storage.saveMessageReply(message.id, trimmed);
+    if (onMessageReplied) onMessageReplied(message.id, trimmed);
+    Alert.alert('Saved!', 'Your reply has been saved privately on this device.');
+  };
+
   const handleReply = async () => {
     setIsSharing(true);
     try {
+      if (replyText.trim()) {
+        await storage.saveMessageReply(message.id, replyText.trim());
+        if (onMessageReplied) onMessageReplied(message.id, replyText.trim());
+      } else if (onMessageReplied) {
+        onMessageReplied(message.id, '');
+      }
+
       let imageUri = null;
       if (cardRef.current?.capture) {
         imageUri = await cardRef.current.capture();
       }
 
+      const fallbackText = replyText.trim()
+        ? `Q: ${message.content}\nA: ${replyText.trim()} — pov.xsupreme.world`
+        : `${message.content} — pov.xsupreme.world`;
+
       if (activeApp === 'instagram') {
-        await sharing.shareToInstagram(imageUri);
+        await sharing.shareToInstagram(imageUri, fallbackText);
       } else if (activeApp === 'snapchat') {
-        await sharing.shareToSnapchat(imageUri);
+        await sharing.shareToSnapchat(imageUri, fallbackText);
       } else {
-        await sharing.shareToWhatsApp(`Check out this reply: https://pov.xsupreme.world`);
+        await sharing.shareToWhatsApp(fallbackText, imageUri);
       }
     } catch (err) {
       console.error('Failed replying', err);
-      Alert.alert('Share Sheet', 'Card generated! Sharing to your stories.');
-      await sharing.shareLinkOrImage();
+      await sharing.shareLinkOrImage({ message: message?.content });
     } finally {
       setIsSharing(false);
     }
   };
 
   const handleWhoSentThis = () => {
-    // Open POV PRO Paywall (matching Video Frame 16s & 102s)
     setIsProModalVisible(true);
   };
 
@@ -86,9 +111,13 @@ export const MessageDetailScreen = ({ message, onBack, onMessageDeleted }) => {
           onPress: async () => {
             if (message.sender_ip_hash) {
               await storage.blockSender(message.sender_ip_hash);
-              await api.blockSender(message.recipient_id, message.sender_ip_hash);
+              if (message.recipient_id) {
+                await api.blockSender(message.recipient_id, message.sender_ip_hash);
+              }
             }
-            Alert.alert('Blocked', 'Sender has been blocked.');
+            await storage.deleteMessage(message.id);
+            if (onMessageDeleted) onMessageDeleted(message.id);
+            Alert.alert('Blocked', 'Sender has been blocked and message removed.');
             onBack();
           },
         },
@@ -112,18 +141,18 @@ export const MessageDetailScreen = ({ message, onBack, onMessageDeleted }) => {
 
   const sendReport = async (reason) => {
     await api.reportMessage(message.id, reason);
-    Alert.alert('Report Received', 'Thank you. We take safety very seriously and will investigate.');
+    Alert.alert('Report Received', 'Thank you. Our safety team will review this message.');
   };
 
   return (
     <View style={styles.container}>
-      {/* Top Navigation Bar Matching Video Frame 104s */}
+      {/* Top Navigation Bar */}
       <View style={styles.topBar}>
         <TouchableOpacity style={styles.backButton} onPress={onBack}>
           <Text style={styles.backArrow}>‹</Text>
         </TouchableOpacity>
 
-        {/* Social Apps Selector (Matching Video Frame 104s) */}
+        {/* Social Apps Selector */}
         <View style={styles.socialPill}>
           <TouchableOpacity
             style={[
@@ -157,15 +186,6 @@ export const MessageDetailScreen = ({ message, onBack, onMessageDeleted }) => {
           >
             <Text style={styles.socialEmoji}>💬</Text>
           </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.dropdownBtn}
-            onPress={() => {
-              Alert.alert('Share Platforms', 'Instagram, Snapchat, WhatsApp, TikTok, X (Twitter) supported.');
-            }}
-          >
-            <Text style={styles.dropdownArrow}>⌄</Text>
-          </TouchableOpacity>
         </View>
 
         {/* Alert Exclamation Options Icon -> Opens Moderation Sheet */}
@@ -178,12 +198,15 @@ export const MessageDetailScreen = ({ message, onBack, onMessageDeleted }) => {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         {/* Story Reply Card */}
         <ReplyCard
           ref={cardRef}
           message={message}
           prompt={message.prompt_text}
+          replyText={replyText}
+          onChangeReplyText={setReplyText}
+          onSaveLocalReply={handleSaveLocalReply}
           activeApp={activeApp}
           isSharing={isSharing}
           onWhoSentThis={handleWhoSentThis}
@@ -239,12 +262,12 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     paddingHorizontal: 6,
     paddingVertical: 4,
-    gap: 4,
+    gap: 6,
   },
   socialIconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -253,16 +276,6 @@ const styles = StyleSheet.create({
   },
   socialEmoji: {
     fontSize: 18,
-  },
-  dropdownBtn: {
-    paddingHorizontal: 6,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  dropdownArrow: {
-    fontSize: 16,
-    color: 'rgba(255, 255, 255, 0.7)',
-    fontWeight: '800',
   },
   optionsButton: {
     width: 44,
@@ -277,6 +290,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingVertical: 16,
+    paddingBottom: 40,
     alignItems: 'center',
   },
 });

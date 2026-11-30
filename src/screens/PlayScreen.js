@@ -10,7 +10,6 @@ import {
   TouchableWithoutFeedback,
   ScrollView,
 } from 'react-native';
-import ViewShot from 'react-native-view-shot';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { Header } from '../components/Header';
@@ -22,6 +21,7 @@ export const PlayScreen = ({
   user,
   onTabChange,
   onOpenSettings,
+  onUpdateUser,
   unreadCount = 0,
 }) => {
   const [themeIndex, setThemeIndex] = useState(0);
@@ -34,10 +34,22 @@ export const PlayScreen = ({
   const cardRef = useRef(null);
   const currentTheme = CARD_THEMES[themeIndex % CARD_THEMES.length];
 
+  const markChecklist = (key, value = true) => {
+    if (!onUpdateUser) return;
+    const currentChecklist = user?.checklist || {};
+    if (currentChecklist[key] === value) return;
+    onUpdateUser({
+      checklist: {
+        ...currentChecklist,
+        [key]: value,
+      },
+    });
+  };
+
   const handleCycleTheme = () => {
     const nextIndex = (themeIndex + 1) % CARD_THEMES.length;
     setThemeIndex(nextIndex);
-    setCustomPrompt(''); // Reset custom text so default theme prompt takes over
+    setCustomPrompt('');
   };
 
   const handleSelectGameMode = (slug) => {
@@ -65,28 +77,42 @@ export const PlayScreen = ({
   const fullShareUrl = `POV.XSUPREME.WORLD/@${currentUsername.toUpperCase()}/${formattedSlug}`;
 
   const handleCopyLink = async () => {
-    await sharing.copyLink(`${currentUsername}/${formattedSlug}`);
+    await sharing.copyLink(currentUsername, formattedSlug);
+    markChecklist('linkShared', true);
     setIsCopied(true);
     setTimeout(() => setIsCopied(false), 2500);
   };
 
   const handleShareStory = async () => {
     try {
-      // 1. Copy link automatically to clipboard
-      await sharing.copyLink(`${currentUsername}/${formattedSlug}`);
+      const link = await sharing.copyLink(currentUsername, formattedSlug);
+      markChecklist('linkShared', true);
 
-      // 2. Capture card as image
       let imageUri = null;
       if (cardRef.current?.capture) {
         imageUri = await cardRef.current.capture();
       }
 
-      // 3. Share to Instagram Stories
-      await sharing.shareToInstagram(imageUri);
+      await sharing.shareToInstagram(
+        imageUri,
+        `Send me anonymous POV messages! ${link}`
+      );
     } catch (err) {
       console.error('Failed sharing story', err);
-      Alert.alert('Share', 'Link copied to clipboard! Paste it into your story sticker.');
+      Alert.alert('Link Copied!', 'Paste your POV link into your story sticker.');
     }
+  };
+
+  const handleUpdateAvatar = (emoji, id) => {
+    if (!onUpdateUser) return;
+    onUpdateUser({
+      avatarEmoji: emoji,
+      avatarId: id,
+      checklist: {
+        ...(user?.checklist || {}),
+        photoAdded: true,
+      },
+    });
   };
 
   return (
@@ -115,7 +141,7 @@ export const PlayScreen = ({
           onPickAvatar={() => setIsProfileModalVisible(true)}
         />
 
-        {/* Step 1 & Step 2 Share Instructions (Matching Video Frame 40s & 64s) */}
+        {/* Step 1 & Step 2 Share Instructions */}
         <View style={styles.bottomSheetCard}>
           {/* Step 1 */}
           <Text style={styles.stepTitle}>Step 1: Copy your link</Text>
@@ -147,16 +173,17 @@ export const PlayScreen = ({
         </View>
       </ScrollView>
 
-      {/* Gamified Profile Modal */}
+      {/* Interactive Gamified Profile Modal */}
       <ProfileModal
         visible={isProfileModalVisible}
         onClose={() => setIsProfileModalVisible(false)}
         username={user?.username}
         avatarEmoji={user?.avatarEmoji || '🐵'}
+        checklist={user?.checklist}
         onSelectGameMode={handleSelectGameMode}
-        onPickAvatar={() => {
-          Alert.alert('Profile Photo', 'Choose from your saved Gen-Z avatars or photo album.');
-        }}
+        onUpdateAvatar={handleUpdateAvatar}
+        onToggleChecklistItem={markChecklist}
+        onGoToInbox={() => onTabChange('inbox')}
       />
 
       {/* Edit Custom Prompt Modal */}
@@ -223,14 +250,14 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   stepTitle: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 20,
     fontWeight: '800',
     color: colors.white,
     textAlign: 'center',
   },
   urlSubtitle: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 13,
     fontWeight: '700',
     color: 'rgba(255, 255, 255, 0.65)',
@@ -258,7 +285,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   copyButtonText: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 16,
     fontWeight: '800',
     color: colors.white,
@@ -274,7 +301,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   shareBlackButtonText: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 22,
     fontWeight: '900',
     color: colors.white,
@@ -294,14 +321,14 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   modalTitle: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 20,
     fontWeight: '800',
     color: '#111827',
     marginBottom: 16,
   },
   modalInput: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.body || 'System',
     fontSize: 18,
     color: '#111827',
     borderWidth: 1,
@@ -334,7 +361,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   modalSaveText: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 16,
     fontWeight: '700',
     color: colors.white,

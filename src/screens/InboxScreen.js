@@ -6,13 +6,14 @@ import {
   StyleSheet,
   ScrollView,
   RefreshControl,
-  Alert,
 } from 'react-native';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { Header } from '../components/Header';
 import { EmptyInbox } from '../components/EmptyInbox';
 import { MessageItem } from '../components/MessageItem';
+import { ProfileModal } from '../components/ProfileModal';
+import { ProModal } from '../components/ProModal';
 import { api } from '../services/supabase';
 import { storage } from '../services/storage';
 
@@ -21,25 +22,29 @@ export const InboxScreen = ({
   onTabChange,
   onOpenSettings,
   onSelectMessage,
+  onUpdateUser,
+  onMessagesChanged,
   unreadCount = 0,
 }) => {
   const [messages, setMessages] = useState([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isProfileModalVisible, setIsProfileModalVisible] = useState(false);
+  const [isProModalVisible, setIsProModalVisible] = useState(false);
 
   // Load messages from local cache and sync with Supabase
   const loadMessages = async () => {
-    // 1. Load locally cached messages first
     const cached = await storage.getMessages();
     if (cached && cached.length > 0) {
       setMessages(cached);
+      if (onMessagesChanged) onMessagesChanged(cached);
     }
 
-    // 2. Fetch latest from Supabase if configured
     if (user?.username) {
       const remote = await api.fetchMessages(user.username);
       if (remote && remote.length > 0) {
         setMessages(remote);
         await storage.saveMessages(remote);
+        if (onMessagesChanged) onMessagesChanged(remote);
       }
     }
   };
@@ -47,13 +52,13 @@ export const InboxScreen = ({
   useEffect(() => {
     loadMessages();
 
-    // Setup Supabase Realtime subscription
     let subscription = null;
     if (user?.username) {
       subscription = api.subscribeToMessages(user.username, (newMsg) => {
         setMessages((prev) => {
           const updated = [newMsg, ...prev];
           storage.saveMessages(updated);
+          if (onMessagesChanged) onMessagesChanged(updated);
           return updated;
         });
       });
@@ -72,12 +77,37 @@ export const InboxScreen = ({
     setIsRefreshing(false);
   };
 
-  const handleWhoSentThese = () => {
-    Alert.alert(
-      'Who sent these? 👀',
-      'POV messages are 100% anonymous! Reveal features & viewer hints will be unlocked in PRO mode.',
-      [{ text: 'Got it!' }]
-    );
+  const handleOpenMessage = async (msg) => {
+    if (!msg.is_read) {
+      const updated = await storage.markMessageRead(msg.id);
+      if (updated.length > 0) {
+        setMessages(updated);
+        if (onMessagesChanged) onMessagesChanged(updated);
+      }
+    }
+    onSelectMessage({ ...msg, is_read: true });
+  };
+
+  const handleUpdateAvatar = (emoji, id) => {
+    if (!onUpdateUser) return;
+    onUpdateUser({
+      avatarEmoji: emoji,
+      avatarId: id,
+      checklist: {
+        ...(user?.checklist || {}),
+        photoAdded: true,
+      },
+    });
+  };
+
+  const handleToggleChecklistItem = (key, val = true) => {
+    if (!onUpdateUser) return;
+    onUpdateUser({
+      checklist: {
+        ...(user?.checklist || {}),
+        [key]: val,
+      },
+    });
   };
 
   return (
@@ -86,6 +116,8 @@ export const InboxScreen = ({
         activeTab="inbox"
         onTabChange={onTabChange}
         onOpenSettings={onOpenSettings}
+        onOpenProfile={() => setIsProfileModalVisible(true)}
+        avatarEmoji={user?.avatarEmoji || '🐵'}
         unreadCount={unreadCount}
       />
 
@@ -108,16 +140,16 @@ export const InboxScreen = ({
               <MessageItem
                 key={msg.id}
                 message={msg}
-                onPress={() => onSelectMessage(msg)}
+                onPress={() => handleOpenMessage(msg)}
               />
             ))}
           </ScrollView>
 
-          {/* Bottom Floating "Who sent these? 👀" Button (Matching Video Frame 91s) */}
+          {/* Bottom Floating "Who sent these? 👀" Button -> Opens POV PRO Paywall */}
           <View style={styles.bottomBar}>
             <TouchableOpacity
               style={styles.whoSentButton}
-              onPress={handleWhoSentThese}
+              onPress={() => setIsProModalVisible(true)}
               activeOpacity={0.85}
             >
               <Text style={styles.whoSentText}>Who sent these? 👀</Text>
@@ -125,6 +157,25 @@ export const InboxScreen = ({
           </View>
         </View>
       )}
+
+      {/* Profile Checklist Modal */}
+      <ProfileModal
+        visible={isProfileModalVisible}
+        onClose={() => setIsProfileModalVisible(false)}
+        username={user?.username}
+        avatarEmoji={user?.avatarEmoji || '🐵'}
+        checklist={user?.checklist}
+        onSelectGameMode={() => onTabChange('play')}
+        onUpdateAvatar={handleUpdateAvatar}
+        onToggleChecklistItem={handleToggleChecklistItem}
+        onGoToInbox={() => setIsProfileModalVisible(false)}
+      />
+
+      {/* POV PRO Paywall Modal */}
+      <ProModal
+        visible={isProModalVisible}
+        onClose={() => setIsProModalVisible(false)}
+      />
     </View>
   );
 };
@@ -170,7 +221,7 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   whoSentText: {
-    fontFamily: fonts.graphik || 'System',
+    fontFamily: fonts.heading || 'System',
     fontSize: 20,
     fontWeight: '800',
     color: colors.white,
