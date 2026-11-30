@@ -47,19 +47,19 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
 
       - name: Generate Android Native Project (Expo Prebuild)
-        run: npx expo prebuild --platform android --clean
+        run: pnpm exec expo prebuild --platform android --clean
 
-      - name: Build Android APK (Debug & Release)
+      - name: Build Android APK
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
-      - name: Copy & Rename APK
+      - name: Copy APK to Output
         run: |
           mkdir -p build-output
           cp android/app/build/outputs/apk/debug/app-debug.apk build-output/POV-v1.0.0.apk
