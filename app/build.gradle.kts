@@ -5,12 +5,12 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-val supabaseUrl = System.getenv("SUPABASE_URL")
-    ?: project.findProperty("SUPABASE_URL")?.toString()
+val supabaseUrl = System.getenv("SUPABASE_URL")?.takeIf { it.isNotBlank() }
+    ?: project.findProperty("SUPABASE_URL")?.toString()?.takeIf { it.isNotBlank() }
     ?: "https://your-project.supabase.co"
 
-val supabaseAnonKey = System.getenv("SUPABASE_ANON_KEY")
-    ?: project.findProperty("SUPABASE_ANON_KEY")?.toString()
+val supabaseAnonKey = System.getenv("SUPABASE_ANON_KEY")?.takeIf { it.isNotBlank() }
+    ?: project.findProperty("SUPABASE_ANON_KEY")?.toString()?.takeIf { it.isNotBlank() }
     ?: "your-anon-key"
 
 android {

@@ -30,7 +30,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          gradle assembleRelease -x lintVitalAnalyzeRelease --no-daemon
+          gradle assembleRelease --no-daemon
 
       - name: Package APK Output
         run: |
