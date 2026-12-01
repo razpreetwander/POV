@@ -58,7 +58,8 @@ enum class CardFontKind(val fontRes: Int, val composeFont: FontFamily) {
     MARKER(R.font.permanent_marker, PermanentMarkerFont),
     BUNGEE(R.font.bungee, BungeeFont),
     PLAYFAIR(R.font.playfair_display, PlayfairFont),
-    CAVEAT(R.font.caveat_bold, CaveatFont)
+    CAVEAT(R.font.caveat_bold, CaveatFont),
+    MONOSPACE(0, FontFamily.Monospace)
 }
 
 val PovTypography = Typography(

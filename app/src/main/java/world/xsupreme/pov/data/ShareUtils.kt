@@ -169,7 +169,7 @@ object ShareUtils {
     private suspend fun renderStoryCardUri(
         context: Context,
         profile: UserProfile,
-        style: CardStyle,
+        cardStyle: CardStyle,
         promptText: String
     ): Uri? = withContext(Dispatchers.IO) {
         runCatching {
@@ -181,9 +181,10 @@ object ShareUtils {
             // Outer dark indigo frame + subtle ambient glow
             canvas.drawColor(PovColors.Bg.toArgb())
 
-            // Card rounded area
+            // Card rounded area (.mc uses tighter 26px radius & 10px dark border)
+            val cornerRadius = if (cardStyle.isBlocky) 28f else 84f
             val cardRect = RectF(72f, 140f, width - 72f, height - 180f)
-            val cardClip = Path().apply { addRoundRect(cardRect, 84f, 84f, Path.Direction.CW) }
+            val cardClip = Path().apply { addRoundRect(cardRect, cornerRadius, cornerRadius, Path.Direction.CW) }
             canvas.save()
             canvas.clipPath(cardClip)
             canvas.translate(cardRect.left, cardRect.top)
@@ -191,27 +192,35 @@ object ShareUtils {
                 canvas = canvas,
                 width = cardRect.width(),
                 height = cardRect.height(),
-                style = style,
+                cardStyle = cardStyle,
                 drawSheen = true
             )
             CardArtRenderer.drawSticker(
                 canvas = canvas,
                 width = cardRect.width(),
                 height = cardRect.height(),
-                style = style,
+                cardStyle = cardStyle,
                 sizePx = 150f
             )
             canvas.restore()
 
-            // Card glass border
+            // Card glass or blocky border
             val cardBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = 3f
-                color = android.graphics.Color.argb(115, 255, 255, 255)
+                strokeWidth = if (cardStyle.isBlocky) 10f else 3f
+                color = if (cardStyle.isBlocky) {
+                    android.graphics.Color.argb(145, 0, 0, 0)
+                } else {
+                    android.graphics.Color.argb(115, 255, 255, 255)
+                }
             }
-            canvas.drawRoundRect(cardRect, 84f, 84f, cardBorderPaint)
+            canvas.drawRoundRect(cardRect, cornerRadius, cornerRadius, cardBorderPaint)
 
-            val cardTypeface = ResourcesCompat.getFont(context, style.fontKind.fontRes) ?: Typeface.DEFAULT_BOLD
+            val cardTypeface = if (cardStyle.fontKind.fontRes == 0) {
+                Typeface.MONOSPACE
+            } else {
+                ResourcesCompat.getFont(context, cardStyle.fontKind.fontRes) ?: Typeface.DEFAULT_BOLD
+            }
             val pixelTypeface = ResourcesCompat.getFont(context, R.font.pixelify_sans) ?: Typeface.DEFAULT_BOLD
             val bodyTypeface = ResourcesCompat.getFont(context, R.font.inter_variable) ?: Typeface.DEFAULT_BOLD
 
@@ -256,13 +265,18 @@ object ShareUtils {
             }
             canvas.drawCircle(cx, cy, radius, borderPaint)
 
-            // Prompt text using CardStyle's exact font, size, color & textCase
-            val formatted = style.formatPrompt(promptText)
-            val scaledTextSize = (style.fontSizeSp * 2.65f).coerceIn(48f, 100f)
+            // Prompt text using CardStyle's exact font, size, color, blocky shadow & neon glow
+            val formatted = cardStyle.formatPrompt(promptText)
+            val scaledTextSize = (cardStyle.fontSizeSp * 2.65f).coerceIn(48f, 100f)
             val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = style.textColor.toArgb()
+                color = cardStyle.textColor.toArgb()
                 textSize = scaledTextSize
                 typeface = cardTypeface
+                if (cardStyle.isGlowText) {
+                    setShadowLayer(28f, 0f, 0f, cardStyle.textColor.toArgb())
+                } else if (cardStyle.isBlocky) {
+                    setShadowLayer(0f, 8f, 8f, android.graphics.Color.argb(120, 0, 0, 0))
+                }
             }
             val textWidth = (cardRect.width() - 120f).toInt()
             val layout = StaticLayout.Builder

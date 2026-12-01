@@ -256,6 +256,7 @@ fun CircleIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
+    shape: Shape = CircleShape,
     backgroundColor: Color = Color.White.copy(alpha = 0.12f),
     borderColor: Color = Color.White.copy(alpha = 0.22f),
     iconTint: Color = PovColors.Ink
@@ -272,9 +273,9 @@ fun CircleIconButton(
         modifier = modifier
             .scale(scale)
             .size(size)
-            .clip(CircleShape)
+            .clip(shape)
             .background(backgroundColor)
-            .border(1.dp, borderColor, CircleShape)
+            .border(1.dp, borderColor, shape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -299,6 +300,7 @@ fun AvatarView(
     emoji: String?,
     size: Dp,
     modifier: Modifier = Modifier,
+    shape: Shape = CircleShape,
     borderWidth: Dp = 2.dp,
     borderColor: Color = Color.White.copy(alpha = 0.24f),
     letterSize: TextUnit = (size.value * 0.42f).sp,
@@ -319,9 +321,9 @@ fun AvatarView(
     Box(
         modifier = modifier
             .size(size)
-            .clip(CircleShape)
+            .clip(shape)
             .background(bgColor)
-            .border(borderWidth, borderColor, CircleShape)
+            .border(borderWidth, borderColor, shape)
             .then(clickMod),
         contentAlignment = Alignment.Center
     ) {

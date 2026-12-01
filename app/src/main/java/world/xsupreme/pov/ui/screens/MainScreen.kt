@@ -69,10 +69,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -323,17 +326,26 @@ private fun PlayPane(
                 .fillMaxWidth()
                 .padding(top = 4.dp)
         ) {
-            // Story Card (.pcard)
+            val cardShape = RoundedCornerShape(if (activeStyle.isBlocky) 10.dp else 30.dp)
+            val innerItemShape = if (activeStyle.isBlocky) RoundedCornerShape(8.dp) else CircleShape
+            val cardBorderWidth = if (activeStyle.isBlocky) 4.dp else 1.dp
+            val cardBorderColor = if (activeStyle.isBlocky) {
+                Color.Black.copy(alpha = 0.55f)
+            } else {
+                Color.White.copy(alpha = 0.45f)
+            }
+
+            // Story Card (.pcard / .pcard.mc)
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
-                    .shadow(24.dp, RoundedCornerShape(30.dp), ambientColor = Color.Black)
-                    .clip(RoundedCornerShape(30.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(30.dp))
+                    .shadow(24.dp, cardShape, ambientColor = Color.Black)
+                    .clip(cardShape)
+                    .border(cardBorderWidth, cardBorderColor, cardShape)
             ) {
-                // Pattern, Gradient, Glossy Sheen & Custom Vector Sticker Canvas
+                // Pattern, Gradient, Glossy/Blocky Sheen & Custom Vector Sticker Canvas
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     drawIntoCanvas { canvas ->
                         val nc = canvas.nativeCanvas
@@ -341,14 +353,14 @@ private fun PlayPane(
                             canvas = nc,
                             width = size.width,
                             height = size.height,
-                            style = activeStyle,
+                            cardStyle = activeStyle,
                             drawSheen = true
                         )
                         CardArtRenderer.drawSticker(
                             canvas = nc,
                             width = size.width,
                             height = size.height,
-                            style = activeStyle,
+                            cardStyle = activeStyle,
                             sizePx = 54.dp.toPx()
                         )
                     }
@@ -390,6 +402,7 @@ private fun PlayPane(
                             imagePath = profile.avatarImagePath,
                             emoji = profile.avatarEmoji,
                             size = 74.dp,
+                            shape = innerItemShape,
                             borderWidth = 3.dp,
                             borderColor = Color.White,
                             letterSize = 30.sp
@@ -406,19 +419,35 @@ private fun PlayPane(
                             },
                             label = "prompt_anim"
                         ) { (style, rawPrompt) ->
+                            val textShadow = when {
+                                style.isGlowText -> Shadow(
+                                    color = style.textColor,
+                                    offset = Offset.Zero,
+                                    blurRadius = 28f
+                                )
+                                style.isBlocky -> Shadow(
+                                    color = Color.Black.copy(alpha = 0.45f),
+                                    offset = Offset(6f, 6f),
+                                    blurRadius = 0f
+                                )
+                                else -> null
+                            }
                             Text(
                                 text = style.formatPrompt(rawPrompt),
-                                fontFamily = style.fontKind.composeFont,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = style.fontSizeSp.sp,
-                                lineHeight = (style.fontSizeSp * 1.18f).sp,
-                                color = style.textColor,
-                                textAlign = TextAlign.Center
+                                style = TextStyle(
+                                    fontFamily = style.fontKind.composeFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = style.fontSizeSp.sp,
+                                    lineHeight = (style.fontSizeSp * 1.18f).sp,
+                                    color = style.textColor,
+                                    textAlign = TextAlign.Center,
+                                    shadow = textShadow
+                                )
                             )
                         }
                     }
 
-                    // Bottom-right Glass FABs (Shuffle + Edit)
+                    // Bottom-right Glass/Blocky FABs (Shuffle + Edit)
                     Row(
                         modifier = Modifier.align(Alignment.BottomEnd),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -431,6 +460,7 @@ private fun PlayPane(
                                 onShufflePrompt()
                             },
                             size = 42.dp,
+                            shape = innerItemShape,
                             backgroundColor = Color.Black.copy(alpha = 0.28f),
                             borderColor = Color.White.copy(alpha = 0.30f),
                             iconTint = Color.White,
@@ -442,6 +472,7 @@ private fun PlayPane(
                             contentDescription = "Edit question",
                             onClick = onEditQuestion,
                             size = 42.dp,
+                            shape = innerItemShape,
                             backgroundColor = Color.Black.copy(alpha = 0.28f),
                             borderColor = Color.White.copy(alpha = 0.30f),
                             iconTint = Color.White
@@ -534,7 +565,7 @@ private fun MiniCardSwatch(
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "mini_swatch_scale"
     )
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(if (style.isBlocky) 8.dp else 14.dp)
 
     Box(
         modifier = Modifier
@@ -556,7 +587,7 @@ private fun MiniCardSwatch(
                     canvas = canvas.nativeCanvas,
                     width = size.width,
                     height = size.height,
-                    style = style,
+                    cardStyle = style,
                     drawSheen = false
                 )
             }
