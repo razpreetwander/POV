@@ -32,11 +32,14 @@ import world.xsupreme.pov.theme.PovColors
 import world.xsupreme.pov.theme.PovTheme
 import world.xsupreme.pov.ui.components.AmbientGlowBackground
 import world.xsupreme.pov.ui.components.AnimatedToastPill
+import world.xsupreme.pov.ui.components.BioSectionEditSheet
 import world.xsupreme.pov.ui.components.BlockedSendersSheet
 import world.xsupreme.pov.ui.components.ConfirmSheet
 import world.xsupreme.pov.ui.components.EditQuestionSheet
 import world.xsupreme.pov.ui.components.MessageDetailSheet
+import world.xsupreme.pov.ui.components.PhotoCropOverlay
 import world.xsupreme.pov.ui.components.ProModalSheet
+import world.xsupreme.pov.ui.screens.ActivityScreen
 import world.xsupreme.pov.ui.screens.HandleOnboardingScreen
 import world.xsupreme.pov.ui.screens.MainScreen
 import world.xsupreme.pov.ui.screens.PhotoOnboardingScreen
@@ -61,22 +64,28 @@ class MainActivity : ComponentActivity() {
 
                 // Handle Android system back button gracefully
                 BackHandler(
-                    enabled = state.confirmDialog != null ||
+                    enabled = state.pendingCropBitmap != null ||
+                        state.confirmDialog != null ||
+                        state.editingBioField != null ||
                         state.showEditQuestionSheet ||
                         state.selectedMessage != null ||
                         state.showBlockedSheet ||
                         state.showProSheet ||
+                        state.screen is AppScreen.Activity ||
                         state.screen is AppScreen.Profile ||
                         state.screen is AppScreen.Settings ||
                         state.screen is AppScreen.PhotoOnboarding ||
                         (state.screen is AppScreen.Main && state.activeTab == MainTab.INBOX)
                 ) {
                     when {
+                        state.pendingCropBitmap != null -> vm.cancelPhotoCrop()
                         state.confirmDialog != null -> vm.dismissConfirmDialog()
+                        state.editingBioField != null -> vm.closeBioEditor()
                         state.showEditQuestionSheet -> vm.closeEditQuestionSheet()
                         state.selectedMessage != null -> vm.closeMessageSheet()
                         state.showBlockedSheet -> vm.closeBlockedSheet()
                         state.showProSheet -> vm.closeProSheet()
+                        state.screen is AppScreen.Activity -> vm.openProfile()
                         state.screen is AppScreen.PhotoOnboarding -> {
                             val fromProfile = (state.screen as AppScreen.PhotoOnboarding).fromProfile
                             vm.navigateTo(if (fromProfile) AppScreen.Profile else AppScreen.HandleOnboarding)
@@ -91,15 +100,17 @@ class MainActivity : ComponentActivity() {
                         .fillMaxSize()
                         .background(PovColors.Bg)
                 ) {
-                    // Drifting blurred ambient aura (#bgl) behind all glassmorphism screens
                     AmbientGlowBackground(ambientColor = activeStyle.ambientColor)
+
                     AnimatedContent(
                         targetState = state.screen,
                         transitionSpec = {
                             val isSubScreen = targetState is AppScreen.Profile ||
+                                targetState is AppScreen.Activity ||
                                 targetState is AppScreen.Settings ||
                                 targetState is AppScreen.PhotoOnboarding
                             val leavingSubScreen = initialState is AppScreen.Profile ||
+                                initialState is AppScreen.Activity ||
                                 initialState is AppScreen.Settings ||
                                 (initialState is AppScreen.PhotoOnboarding && targetState is AppScreen.HandleOnboarding)
 
@@ -135,7 +146,6 @@ class MainActivity : ComponentActivity() {
                                 username = if (screen.fromProfile) state.profile.username else state.draftUsername,
                                 colorIndex = state.draftAvatarColorIndex,
                                 imagePath = state.draftAvatarImagePath,
-                                selectedEmoji = state.draftAvatarEmoji,
                                 fromProfile = screen.fromProfile,
                                 onBack = {
                                     vm.navigateTo(if (screen.fromProfile) AppScreen.Profile else AppScreen.HandleOnboarding)
@@ -145,7 +155,6 @@ class MainActivity : ComponentActivity() {
                                     else vm.finishPhotoStep(skip = true)
                                 },
                                 onSelectColor = vm::selectDraftAvatarColor,
-                                onSelectEmoji = vm::selectDraftAvatarEmoji,
                                 onPickPhoto = vm::pickAvatarPhoto,
                                 onDone = { vm.finishPhotoStep(skip = false) }
                             )
@@ -173,13 +182,31 @@ class MainActivity : ComponentActivity() {
                             AppScreen.Profile -> ProfileScreen(
                                 profile = state.profile,
                                 onBack = vm::backToMain,
+                                onOpenActivity = vm::openActivity,
+                                onShareProfile = vm::shareStoryCard,
                                 onEditPhoto = vm::openPhotoEditorFromProfile,
                                 onGoToMainTab = { tab ->
                                     vm.selectTab(tab)
                                     vm.backToMain()
                                 },
                                 onCopyBioLink = vm::copyBioLinkFromProfile,
-                                onPlayConfessions = vm::activateConfessionsMode
+                                onPlayConfessions = vm::activateConfessionsMode,
+                                onEditBioSection = vm::openBioEditor
+                            )
+
+                            AppScreen.Activity -> ActivityScreen(
+                                totalQuestions = state.visibleMessages.size,
+                                unreadCount = state.unreadCount,
+                                repliedCount = state.repliedCount,
+                                blockedCount = state.blockedSenders.size,
+                                profileStrength = state.profile.checklist.strengthPercent,
+                                onBack = vm::openProfile,
+                                onOpenInbox = {
+                                    vm.selectTab(MainTab.INBOX)
+                                    vm.backToMain()
+                                },
+                                onOpenBlocked = vm::openBlockedSheet,
+                                onOpenProfile = vm::openProfile
                             )
 
                             AppScreen.Settings -> SettingsScreen(
@@ -218,6 +245,13 @@ class MainActivity : ComponentActivity() {
                         onOpenPro = vm::openProSheet
                     )
 
+                    BioSectionEditSheet(
+                        field = state.editingBioField,
+                        initialValue = state.editingBioField?.let(vm::getBioFieldValue).orEmpty(),
+                        onDismiss = vm::closeBioEditor,
+                        onSave = vm::saveBioSection
+                    )
+
                     BlockedSendersSheet(
                         visible = state.showBlockedSheet,
                         blockedHashes = state.blockedSenders,
@@ -236,6 +270,16 @@ class MainActivity : ComponentActivity() {
                         state = state.confirmDialog,
                         onDismiss = vm::dismissConfirmDialog
                     )
+
+                    // Interactive Circular Photo Cropper Overlay
+                    val cropBmp = state.pendingCropBitmap
+                    if (cropBmp != null) {
+                        PhotoCropOverlay(
+                            bitmap = cropBmp,
+                            onCancel = vm::cancelPhotoCrop,
+                            onConfirmCrop = vm::confirmPhotoCrop
+                        )
+                    }
 
                     // Floating White Pill Toast
                     AnimatedToastPill(

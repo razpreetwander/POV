@@ -43,13 +43,11 @@ import world.xsupreme.pov.ui.components.glassPanel
 fun SettingsScreen(
     settings: AppSettings,
     blockedCount: Int,
-    isPro: Boolean,
     onBack: () -> Unit,
     onToggleNewAlerts: () -> Unit,
     onToggleProductUpdates: () -> Unit,
     onOpenBlockedSenders: () -> Unit,
     onToggleOffensiveFilter: () -> Unit,
-    onOpenPro: () -> Unit,
     onSendTestMessage: () -> Unit,
     onOpenLegal: () -> Unit,
     onLogout: () -> Unit,
@@ -90,40 +88,6 @@ fun SettingsScreen(
                 .navigationBarsPadding()
                 .padding(bottom = 32.dp)
         ) {
-            // PRO Highlight Banner
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Brush.horizontalGradient(listOf(PovColors.Indigo, PovColors.Hot)))
-                    .clickable(onClick = onOpenPro)
-                    .padding(horizontal = 18.dp, vertical = 15.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = if (isPro) "POV PRO Active ✓" else "POV PRO",
-                        fontFamily = PixelFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        color = Color.White
-                    )
-                    Text(
-                        text = "Unlock sender hints & exclusive games",
-                        fontFamily = BodyFont,
-                        fontSize = 13.sp,
-                        color = Color.White.copy(alpha = 0.88f)
-                    )
-                }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = Color.White
-                )
-            }
-
             SectionTitle("Notifications")
             SettingToggleRow(
                 title = "New message alerts",

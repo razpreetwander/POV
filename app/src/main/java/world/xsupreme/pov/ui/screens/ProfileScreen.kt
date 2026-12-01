@@ -27,7 +27,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,8 +49,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import world.xsupreme.pov.model.MainTab
@@ -51,16 +64,37 @@ import world.xsupreme.pov.ui.components.AvatarView
 import world.xsupreme.pov.ui.components.CircleIconButton
 import world.xsupreme.pov.ui.components.glassPanel
 
+enum class BioSectionField(
+    val title: String,
+    val placeholder: String,
+    val accent: Color,
+    val suggestions: List<String>
+) {
+    BIRTHDAY("Birthday / Age", "e.g. Dec 1, 2006 (20 yrs)", Color(0xFF9B5DE5), emptyList()),
+    SCHOOL("School / College", "e.g. St. Xavier's", Color(0xFF7C3AED), emptyList()),
+    PASSIONS("Passions", "Music, Gaming, Photography...", Color(0xFFF59E0B), listOf("Music", "Gaming", "Fitness", "Travel", "Coding", "Photography")),
+    PERSONAL_LIFE("Personal life", "Single, Focused, Vibing...", Color(0xFFFB923C), listOf("Single", "Taken", "Focused on goals", "Night owl")),
+    RED_FLAGS("Red flags", "Late replies, overthinking...", Color(0xFFEF4444), listOf("Late replies", "Overthinking", "Stubborn", "Ghosting")),
+    GREEN_FLAGS("Green flags", "Good listener, loyal...", Color(0xFF3DDC97), listOf("Good listener", "Loyal", "Funny", "Honest")),
+    LOVE_LANGUAGE("Love language", "Quality time, Words...", Color(0xFFFF3D6E), listOf("Quality time", "Words of affirmation", "Gifts", "Acts of service")),
+    STAR_SIGN("Star sign", "Sagittarius, Leo...", Color(0xFF6366F1), listOf("Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces")),
+    SOCIAL_LINK("Social link", "Instagram / Snapchat handle", Color(0xFF1A8BE0), emptyList())
+}
+
 @Composable
 fun ProfileScreen(
     profile: UserProfile,
     onBack: () -> Unit,
+    onOpenActivity: () -> Unit,
+    onShareProfile: () -> Unit,
     onEditPhoto: () -> Unit,
     onGoToMainTab: (MainTab) -> Unit,
     onCopyBioLink: () -> Unit,
-    onPlayConfessions: () -> Unit
+    onPlayConfessions: () -> Unit,
+    onEditBioSection: (BioSectionField) -> Unit
 ) {
     val checklist = profile.checklist
+    val bio = profile.bioDetails
     val targetPercent = checklist.strengthPercent
     val animatedPercent by animateIntAsState(
         targetValue = targetPercent,
@@ -98,7 +132,11 @@ fun ProfileScreen(
                 fontSize = 20.sp,
                 color = Color.White
             )
-            Spacer(Modifier.size(40.dp))
+            CircleIconButton(
+                icon = Icons.Rounded.Notifications,
+                contentDescription = "Activity",
+                onClick = onOpenActivity
+            )
         }
 
         Column(
@@ -106,22 +144,40 @@ fun ProfileScreen(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(bottom = 30.dp),
+                .padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            AvatarView(
-                username = profile.username,
-                colorIndex = profile.avatarColorIndex,
-                imagePath = profile.avatarImagePath,
-                emoji = profile.avatarEmoji,
-                size = 104.dp,
-                borderWidth = 3.dp,
-                borderColor = Color.White.copy(alpha = 0.25f),
-                letterSize = 44.sp,
-                onClick = onEditPhoto
-            )
+            // Profile Photo + Tap to Crop Badge
+            Box(contentAlignment = Alignment.BottomEnd) {
+                AvatarView(
+                    username = profile.username,
+                    colorIndex = profile.avatarColorIndex,
+                    imagePath = profile.avatarImagePath,
+                    size = 104.dp,
+                    borderWidth = 3.dp,
+                    borderColor = Color.White.copy(alpha = 0.28f),
+                    letterSize = 44.sp,
+                    onClick = onEditPhoto
+                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(PovColors.Blue)
+                        .border(2.dp, PovColors.Bg, CircleShape)
+                        .clickable(onClick = onEditPhoto),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = "Edit photo",
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
 
             Text(
                 text = "@${profile.username}",
@@ -131,16 +187,35 @@ fun ProfileScreen(
                 color = Color.White
             )
 
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(8.dp))
 
-            Text(
-                text = "Level up your profile to get more messages",
-                fontFamily = BodyFont,
-                fontSize = 13.sp,
-                color = PovColors.Mute
-            )
+            // Share Profile Pill
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.White.copy(alpha = 0.14f))
+                    .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(999.dp))
+                    .clickable(onClick = onShareProfile)
+                    .padding(horizontal = 16.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "share",
+                    fontFamily = BodyFont,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = Color.White
+                )
+                Icon(
+                    imageVector = Icons.Rounded.Share,
+                    contentDescription = "Share",
+                    tint = Color.White,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
 
             // Profile Strength Card (.strength)
             Column(
@@ -189,7 +264,7 @@ fun ProfileScreen(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
 
             ChecklistTaskRow(
                 label = "Add profile photo",
@@ -221,7 +296,146 @@ fun ProfileScreen(
                 done = checklist.confessionShared,
                 onClick = onPlayConfessions
             )
+
+            // Real Interactive About Me Sections (matching uploaded Profile screenshots)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "About me",
+                    fontFamily = PixelFont,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    color = Color.White
+                )
+                Text(
+                    text = "${bio.filledCount} answers",
+                    fontFamily = BodyFont,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                    color = PovColors.Lilac
+                )
+            }
+
+            ProfileSectionCard(
+                icon = Icons.Rounded.Cake,
+                field = BioSectionField.BIRTHDAY,
+                value = bio.birthday,
+                onClick = { onEditBioSection(BioSectionField.BIRTHDAY) }
+            )
+            ProfileSectionCard(
+                icon = Icons.Rounded.School,
+                field = BioSectionField.SCHOOL,
+                value = bio.school,
+                onClick = { onEditBioSection(BioSectionField.SCHOOL) }
+            )
+            ProfileSectionCard(
+                icon = Icons.Rounded.Whatshot,
+                field = BioSectionField.PASSIONS,
+                value = bio.passions,
+                onClick = { onEditBioSection(BioSectionField.PASSIONS) }
+            )
+            ProfileSectionCard(
+                icon = Icons.Rounded.Star,
+                field = BioSectionField.PERSONAL_LIFE,
+                value = bio.personalLife,
+                onClick = { onEditBioSection(BioSectionField.PERSONAL_LIFE) }
+            )
+            ProfileSectionCard(
+                icon = Icons.Rounded.Flag,
+                field = BioSectionField.RED_FLAGS,
+                value = bio.redFlags,
+                onClick = { onEditBioSection(BioSectionField.RED_FLAGS) }
+            )
+            ProfileSectionCard(
+                icon = Icons.Rounded.Flag,
+                field = BioSectionField.GREEN_FLAGS,
+                value = bio.greenFlags,
+                onClick = { onEditBioSection(BioSectionField.GREEN_FLAGS) }
+            )
+            ProfileSectionCard(
+                icon = Icons.Rounded.Favorite,
+                field = BioSectionField.LOVE_LANGUAGE,
+                value = bio.loveLanguage,
+                onClick = { onEditBioSection(BioSectionField.LOVE_LANGUAGE) }
+            )
+            ProfileSectionCard(
+                icon = Icons.Rounded.Star,
+                field = BioSectionField.STAR_SIGN,
+                value = bio.starSign,
+                onClick = { onEditBioSection(BioSectionField.STAR_SIGN) }
+            )
+            ProfileSectionCard(
+                icon = Icons.Rounded.Link,
+                field = BioSectionField.SOCIAL_LINK,
+                value = bio.socialLink,
+                onClick = { onEditBioSection(BioSectionField.SOCIAL_LINK) }
+            )
         }
+    }
+}
+
+@Composable
+private fun ProfileSectionCard(
+    icon: ImageVector,
+    field: BioSectionField,
+    value: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .glassPanel(shape = RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(field.accent.copy(alpha = 0.22f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = field.accent,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        Spacer(Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = field.title,
+                fontFamily = BodyFont,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                color = Color.White
+            )
+            Text(
+                text = value.ifBlank { "Tap to add" },
+                fontFamily = BodyFont,
+                fontSize = 13.sp,
+                color = if (value.isBlank()) PovColors.Mute.copy(alpha = 0.7f) else PovColors.Lilac,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = PovColors.Mute,
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
 

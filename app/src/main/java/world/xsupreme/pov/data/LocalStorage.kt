@@ -3,6 +3,8 @@ package world.xsupreme.pov.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
@@ -18,7 +20,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-import kotlin.math.min
+import kotlin.math.max
 
 class LocalStorage(private val context: Context) {
 
@@ -31,7 +33,6 @@ class LocalStorage(private val context: Context) {
     companion object {
         private const val KEY_PROFILE = "pov_user_profile"
         private const val KEY_MESSAGES = "pov_cached_messages"
-        private const val KEY_MESSAGES_SEEDED = "pov_messages_seeded"
         private const val KEY_BLOCKED = "pov_blocked_senders"
         private const val KEY_SETTINGS = "pov_user_settings"
     }
@@ -53,47 +54,12 @@ class LocalStorage(private val context: Context) {
     fun saveMessages(messages: List<PovMessage>) {
         prefs.edit {
             putString(KEY_MESSAGES, json.encodeToString(messages))
-            putBoolean(KEY_MESSAGES_SEEDED, true)
         }
     }
 
     fun getMessages(): List<PovMessage> {
-        val raw = prefs.getString(KEY_MESSAGES, null)
-        if (raw != null) {
-            return runCatching { json.decodeFromString<List<PovMessage>>(raw) }.getOrDefault(emptyList())
-        }
-        if (prefs.getBoolean(KEY_MESSAGES_SEEDED, false)) {
-            return emptyList()
-        }
-        val now = System.currentTimeMillis()
-        val initial = listOf(
-            PovMessage(
-                id = "msg_sample_1",
-                content = "Tere sath sab thik hai na?",
-                promptText = "send me anonymous messages",
-                createdAt = toIsoString(now - 15 * 60_000L),
-                isRead = false,
-                senderIpHash = "sample_hash_1"
-            ),
-            PovMessage(
-                id = "msg_sample_2",
-                content = "i secretly admire your style so much 😭",
-                promptText = "what do you really think of me?",
-                createdAt = toIsoString(now - 60 * 60_000L),
-                isRead = false,
-                senderIpHash = "sample_hash_2"
-            ),
-            PovMessage(
-                id = "msg_sample_3",
-                content = "drop your lockscreen wallpaper 👀",
-                promptText = "confess something to me",
-                createdAt = toIsoString(now - 3 * 60 * 60_000L),
-                isRead = true,
-                senderIpHash = "sample_hash_3"
-            )
-        )
-        saveMessages(initial)
-        return initial
+        val raw = prefs.getString(KEY_MESSAGES, null) ?: return emptyList()
+        return runCatching { json.decodeFromString<List<PovMessage>>(raw) }.getOrDefault(emptyList())
     }
 
     fun saveBlockedSenders(hashes: List<String>) {
@@ -114,24 +80,53 @@ class LocalStorage(private val context: Context) {
         return runCatching { json.decodeFromString<AppSettings>(raw) }.getOrDefault(AppSettings())
     }
 
-    suspend fun saveCroppedAvatar(uri: Uri): String? = withContext(Dispatchers.IO) {
+    suspend fun loadBitmapForCrop(uri: Uri): Bitmap? = withContext(Dispatchers.IO) {
         runCatching {
-            val stream = context.contentResolver.openInputStream(uri) ?: return@withContext null
-            val original = stream.use { BitmapFactory.decodeStream(it) } ?: return@withContext null
-            val side = min(original.width, original.height)
-            val x = (original.width - side) / 2
-            val y = (original.height - side) / 2
-            val cropped = Bitmap.createBitmap(original, x, y, side, side)
-            val scaled = Bitmap.createScaledBitmap(cropped, 512, 512, true)
-            if (cropped != original) cropped.recycle()
-            if (scaled != cropped) original.recycle()
+            val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, boundsOpts)
+            }
+            val maxDim = max(boundsOpts.outWidth, boundsOpts.outHeight)
+            var sampleSize = 1
+            while (maxDim / sampleSize > 1600) {
+                sampleSize *= 2
+            }
+            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            val decoded = context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, decodeOpts)
+            } ?: return@withContext null
 
+            // Respect EXIF rotation so portrait photos are upright
+            val rotation = context.contentResolver.openInputStream(uri)?.use { stream ->
+                val exif = ExifInterface(stream)
+                when (exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                    ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                    ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                    else -> 0f
+                }
+            } ?: 0f
+
+            if (rotation != 0f) {
+                val matrix = Matrix().apply { postRotate(rotation) }
+                val rotated = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+                if (rotated != decoded) decoded.recycle()
+                rotated
+            } else {
+                decoded
+            }
+        }.getOrNull()
+    }
+
+    suspend fun saveCroppedAvatarBitmap(cropped: Bitmap): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val scaled = Bitmap.createScaledBitmap(cropped, 512, 512, true)
             context.filesDir.listFiles { _, name -> name.startsWith("pov_avatar_") }?.forEach { it.delete() }
             val outFile = File(context.filesDir, "pov_avatar_${System.currentTimeMillis()}.jpg")
             FileOutputStream(outFile).use { fos ->
-                scaled.compress(Bitmap.CompressFormat.JPEG, 86, fos)
+                scaled.compress(Bitmap.CompressFormat.JPEG, 90, fos)
             }
-            scaled.recycle()
+            if (scaled != cropped) scaled.recycle()
             outFile.absolutePath
         }.getOrNull()
     }

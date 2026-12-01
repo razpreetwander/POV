@@ -1,15 +1,18 @@
 package world.xsupreme.pov.viewmodel
 
 import android.app.Application
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import world.xsupreme.pov.data.LocalStorage
 import world.xsupreme.pov.data.OffensiveFilter
 import world.xsupreme.pov.data.ShareUtils
@@ -24,7 +27,10 @@ import world.xsupreme.pov.model.SampleDemoMessages
 import world.xsupreme.pov.model.ShareTarget
 import world.xsupreme.pov.model.UserProfile
 import world.xsupreme.pov.theme.AllCardStyles
+import world.xsupreme.pov.ui.screens.BioSectionField
 import java.util.UUID
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 data class ConfirmDialogState(
     val title: String,
@@ -44,7 +50,7 @@ data class PovUiState(
     val isCheckingUsername: Boolean = false,
     val draftAvatarColorIndex: Int = 0,
     val draftAvatarImagePath: String? = null,
-    val draftAvatarEmoji: String? = null,
+    val pendingCropBitmap: Bitmap? = null,
     val messages: List<PovMessage> = emptyList(),
     val blockedSenders: List<String> = emptyList(),
     val settings: AppSettings = AppSettings(),
@@ -52,6 +58,7 @@ data class PovUiState(
     val isSharingCard: Boolean = false,
     val showEditQuestionSheet: Boolean = false,
     val selectedMessage: PovMessage? = null,
+    val editingBioField: BioSectionField? = null,
     val showBlockedSheet: Boolean = false,
     val showProSheet: Boolean = false,
     val confirmDialog: ConfirmDialogState? = null,
@@ -59,6 +66,9 @@ data class PovUiState(
 ) {
     val unreadCount: Int
         get() = messages.count { !it.isRead }
+
+    val repliedCount: Int
+        get() = messages.count { !it.replyText.isNullOrBlank() }
 
     val visibleMessages: List<PovMessage>
         get() = messages
@@ -99,12 +109,10 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
                     blockedSenders = savedBlocked,
                     settings = savedSettings,
                     draftAvatarColorIndex = savedProfile?.avatarColorIndex ?: 0,
-                    draftAvatarImagePath = savedProfile?.avatarImagePath,
-                    draftAvatarEmoji = savedProfile?.avatarEmoji
+                    draftAvatarImagePath = savedProfile?.avatarImagePath
                 )
             }
 
-            // Splash overshoot animation hold (~1.35s matching HTML demo)
             delay(1350L)
 
             if (savedProfile != null && savedProfile.username.isNotBlank()) {
@@ -157,6 +165,10 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(screen = AppScreen.Profile) }
     }
 
+    fun openActivity() {
+        _uiState.update { it.copy(screen = AppScreen.Activity) }
+    }
+
     fun openSettings() {
         _uiState.update { it.copy(screen = AppScreen.Settings) }
     }
@@ -165,7 +177,7 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(screen = AppScreen.Main) }
     }
 
-    // --- Onboarding ---
+    // --- Onboarding & Interactive Photo Cropper ---
 
     fun onDraftUsernameChange(input: String) {
         val cleaned = input.lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it == '_' }.take(20)
@@ -220,7 +232,6 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 draftAvatarColorIndex = p.avatarColorIndex,
                 draftAvatarImagePath = p.avatarImagePath,
-                draftAvatarEmoji = p.avatarEmoji,
                 screen = AppScreen.PhotoOnboarding(fromProfile = true)
             )
         }
@@ -230,15 +241,6 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update {
             it.copy(
                 draftAvatarColorIndex = index,
-                draftAvatarImagePath = null // switching to color swatch clears custom photo preview unless re-picked
-            )
-        }
-    }
-
-    fun selectDraftAvatarEmoji(emoji: String?) {
-        _uiState.update {
-            it.copy(
-                draftAvatarEmoji = emoji,
                 draftAvatarImagePath = null
             )
         }
@@ -246,17 +248,51 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
 
     fun pickAvatarPhoto(uri: Uri) {
         viewModelScope.launch {
-            val savedPath = storage.saveCroppedAvatar(uri)
+            val bitmap = storage.loadBitmapForCrop(uri)
+            if (bitmap != null) {
+                _uiState.update { it.copy(pendingCropBitmap = bitmap) }
+            } else {
+                showToast("Could not load photo")
+            }
+        }
+    }
+
+    fun cancelPhotoCrop() {
+        _uiState.update { it.copy(pendingCropBitmap = null) }
+    }
+
+    fun confirmPhotoCrop(
+        cropCenterNormX: Float,
+        cropCenterNormY: Float,
+        cropSideNormWidth: Float,
+        cropSideNormHeight: Float
+    ) {
+        val src = _uiState.value.pendingCropBitmap ?: return
+        viewModelScope.launch {
+            val savedPath = withContext(Dispatchers.IO) {
+                val w = src.width
+                val h = src.height
+                val cropW = (cropSideNormWidth * w).roundToInt().coerceIn(32, w)
+                val cropH = (cropSideNormHeight * h).roundToInt().coerceIn(32, h)
+                val side = min(cropW, cropH)
+                val left = ((cropCenterNormX * w) - side / 2f).roundToInt().coerceIn(0, (w - side).coerceAtLeast(0))
+                val top = ((cropCenterNormY * h) - side / 2f).roundToInt().coerceIn(0, (h - side).coerceAtLeast(0))
+                val cropped = Bitmap.createBitmap(src, left, top, side, side)
+                val path = storage.saveCroppedAvatarBitmap(cropped)
+                if (cropped != src) cropped.recycle()
+                path
+            }
             if (savedPath != null) {
                 _uiState.update {
                     it.copy(
                         draftAvatarImagePath = savedPath,
-                        draftAvatarEmoji = null
+                        pendingCropBitmap = null
                     )
                 }
-                showToast("Photo ready")
+                showToast("Photo cropped & ready")
             } else {
-                showToast("Could not load photo")
+                _uiState.update { it.copy(pendingCropBitmap = null) }
+                showToast("Could not crop photo")
             }
         }
     }
@@ -266,7 +302,7 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
         val isFromProfile = (state.screen as? AppScreen.PhotoOnboarding)?.fromProfile == true
         val finalUsername = if (isFromProfile) state.profile.username else state.draftUsername
 
-        val hasPhoto = !skip && (state.draftAvatarImagePath != null || state.draftAvatarEmoji != null)
+        val hasPhoto = !skip && state.draftAvatarImagePath != null
         val updatedChecklist = state.profile.checklist.copy(
             photoAdded = state.profile.checklist.photoAdded || hasPhoto
         )
@@ -276,7 +312,6 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
             username = finalUsername,
             avatarColorIndex = if (skip) state.profile.avatarColorIndex else state.draftAvatarColorIndex,
             avatarImagePath = if (skip) null else state.draftAvatarImagePath,
-            avatarEmoji = if (skip) null else state.draftAvatarEmoji,
             checklist = updatedChecklist
         )
 
@@ -537,7 +572,55 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // --- Profile Checklist Actions ---
+    // --- Profile Bio Sections & Checklist Actions ---
+
+    fun openBioEditor(field: BioSectionField) {
+        _uiState.update { it.copy(editingBioField = field) }
+    }
+
+    fun closeBioEditor() {
+        _uiState.update { it.copy(editingBioField = null) }
+    }
+
+    fun getBioFieldValue(field: BioSectionField): String {
+        val b = _uiState.value.profile.bioDetails
+        return when (field) {
+            BioSectionField.BIRTHDAY -> b.birthday
+            BioSectionField.SCHOOL -> b.school
+            BioSectionField.PASSIONS -> b.passions
+            BioSectionField.PERSONAL_LIFE -> b.personalLife
+            BioSectionField.RED_FLAGS -> b.redFlags
+            BioSectionField.GREEN_FLAGS -> b.greenFlags
+            BioSectionField.LOVE_LANGUAGE -> b.loveLanguage
+            BioSectionField.STAR_SIGN -> b.starSign
+            BioSectionField.SOCIAL_LINK -> b.socialLink
+        }
+    }
+
+    fun saveBioSection(field: BioSectionField, value: String) {
+        val current = _uiState.value.profile
+        val b = current.bioDetails
+        val nextBio = when (field) {
+            BioSectionField.BIRTHDAY -> b.copy(birthday = value)
+            BioSectionField.SCHOOL -> b.copy(school = value)
+            BioSectionField.PASSIONS -> b.copy(passions = value)
+            BioSectionField.PERSONAL_LIFE -> b.copy(personalLife = value)
+            BioSectionField.RED_FLAGS -> b.copy(redFlags = value)
+            BioSectionField.GREEN_FLAGS -> b.copy(greenFlags = value)
+            BioSectionField.LOVE_LANGUAGE -> b.copy(loveLanguage = value)
+            BioSectionField.STAR_SIGN -> b.copy(starSign = value)
+            BioSectionField.SOCIAL_LINK -> b.copy(socialLink = value)
+        }
+        val nextProfile = current.copy(bioDetails = nextBio)
+        storage.saveProfile(nextProfile)
+        _uiState.update {
+            it.copy(
+                profile = nextProfile,
+                editingBioField = null
+            )
+        }
+        showToast("${field.title} updated")
+    }
 
     private fun markChecklist(
         photoAdded: Boolean? = null,
@@ -706,10 +789,9 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
         realtimeUnsubscribe?.invoke()
         realtimeUnsubscribe = null
         storage.clearAll()
-        val freshMessages = storage.getMessages()
         _uiState.value = PovUiState(
             screen = AppScreen.HandleOnboarding,
-            messages = freshMessages
+            messages = emptyList()
         )
     }
 

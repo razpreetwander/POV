@@ -297,7 +297,6 @@ fun AvatarView(
     username: String,
     colorIndex: Int,
     imagePath: String?,
-    emoji: String?,
     size: Dp,
     modifier: Modifier = Modifier,
     shape: Shape = CircleShape,
@@ -333,11 +332,6 @@ fun AvatarView(
                 contentDescription = "Profile photo",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
-            )
-        } else if (!emoji.isNullOrBlank()) {
-            Text(
-                text = emoji,
-                fontSize = letterSize
             )
         } else {
             val initial = username.trim().removePrefix("@").firstOrNull()?.uppercase() ?: "P"

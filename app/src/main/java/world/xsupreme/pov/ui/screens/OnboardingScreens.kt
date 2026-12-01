@@ -1,5 +1,6 @@
 package world.xsupreme.pov.ui.screens
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,7 +49,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import world.xsupreme.pov.model.AvatarMascotEmojis
 import world.xsupreme.pov.theme.AvatarPalette
 import world.xsupreme.pov.theme.BodyFont
 import world.xsupreme.pov.theme.PixelFont
@@ -203,13 +203,11 @@ fun PhotoOnboardingScreen(
     username: String,
     colorIndex: Int,
     imagePath: String?,
-    selectedEmoji: String?,
     fromProfile: Boolean,
     onBack: () -> Unit,
     onSkip: () -> Unit,
     onSelectColor: (Int) -> Unit,
-    onSelectEmoji: (String?) -> Unit,
-    onPickPhoto: (android.net.Uri) -> Unit,
+    onPickPhoto: (Uri) -> Unit,
     onDone: () -> Unit
 ) {
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -219,7 +217,7 @@ fun PhotoOnboardingScreen(
     }
 
     val avatarPopScale = remember { Animatable(1f) }
-    LaunchedEffect(colorIndex, imagePath, selectedEmoji) {
+    LaunchedEffect(colorIndex, imagePath) {
         avatarPopScale.snapTo(0.88f)
         avatarPopScale.animateTo(
             targetValue = 1f,
@@ -287,7 +285,6 @@ fun PhotoOnboardingScreen(
                 username = username,
                 colorIndex = colorIndex,
                 imagePath = imagePath,
-                emoji = selectedEmoji,
                 size = 150.dp,
                 borderWidth = 3.dp,
                 borderColor = PovColors.Line,
@@ -297,7 +294,7 @@ fun PhotoOnboardingScreen(
 
             Spacer(Modifier.height(24.dp))
 
-            // Color swatches (exact match for .sw)
+            // Color swatches (.sw)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -325,58 +322,7 @@ fun PhotoOnboardingScreen(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
-
-            // Optional Gen-Z Mascot Emoji Strip
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Letter Initial option
-                val isLetterMode = imagePath == null && selectedEmoji == null
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(if (isLetterMode) PovColors.Indigo else PovColors.Bg2)
-                        .border(
-                            1.5.dp,
-                            if (isLetterMode) Color.White else PovColors.Line,
-                            CircleShape
-                        )
-                        .clickable { onSelectEmoji(null) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = username.firstOrNull()?.uppercase() ?: "P",
-                        fontFamily = PixelFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        color = Color.White
-                    )
-                }
-
-                AvatarMascotEmojis.forEach { emoji ->
-                    val active = imagePath == null && selectedEmoji == emoji
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(if (active) PovColors.Indigo else PovColors.Bg2)
-                            .border(
-                                1.5.dp,
-                                if (active) Color.White else PovColors.Line,
-                                CircleShape
-                            )
-                            .clickable { onSelectEmoji(emoji) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(text = emoji, fontSize = 18.sp)
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(26.dp))
 
             PovPillButton(
                 text = "Choose photo",

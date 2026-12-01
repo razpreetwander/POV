@@ -53,15 +53,17 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import world.xsupreme.pov.model.PovMessage
 import world.xsupreme.pov.model.ShareTarget
 import world.xsupreme.pov.theme.BodyFont
-import world.xsupreme.pov.theme.LogoFont
 import world.xsupreme.pov.theme.PixelFont
 import world.xsupreme.pov.theme.PovColors
 import world.xsupreme.pov.theme.ReplyCardGradients
+import world.xsupreme.pov.ui.screens.BioSectionField
 import world.xsupreme.pov.viewmodel.ConfirmDialogState
 
 @Composable
@@ -223,8 +225,7 @@ fun MessageDetailSheet(
     onSaveLocalReply: (String, String) -> Unit,
     onShareReplyCard: (PovMessage, String, Int, ShareTarget) -> Unit,
     onDelete: (PovMessage) -> Unit,
-    onReportAndBlock: (PovMessage) -> Unit,
-    onOpenPro: () -> Unit
+    onReportAndBlock: (PovMessage) -> Unit
 ) {
     var replyText by remember(message?.id) { mutableStateOf(message?.replyText.orEmpty()) }
     var gradientIdx by remember(message?.id) { mutableIntStateOf(0) }
@@ -248,41 +249,21 @@ fun MessageDetailSheet(
                     color = Color.White
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // Cycle gradient color wheel
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.1f))
-                            .clickable { gradientIdx = (gradientIdx + 1) % ReplyCardGradients.size },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Palette,
-                            contentDescription = "Change bubble style",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-
-                    // Who sent this PRO badge
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(PovColors.Hot.copy(alpha = 0.18f))
-                            .border(1.dp, PovColors.Hot.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
-                            .clickable(onClick = onOpenPro)
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = "Who sent this 👀",
-                            fontFamily = BodyFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            color = PovColors.HotSoft
-                        )
-                    }
+                // Cycle gradient color wheel
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.1f))
+                        .clickable { gradientIdx = (gradientIdx + 1) % ReplyCardGradients.size },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Palette,
+                        contentDescription = "Change bubble style",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
 
@@ -670,3 +651,121 @@ private fun ProPerkRow(emoji: String, title: String, subtitle: String) {
         }
     }
 }
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun BioSectionEditSheet(
+    field: BioSectionField?,
+    initialValue: String,
+    onDismiss: () -> Unit,
+    onSave: (BioSectionField, String) -> Unit
+) {
+    var text by remember(field, initialValue) { mutableStateOf(initialValue) }
+
+    BottomSheetOverlay(visible = field != null, onDismiss = onDismiss, darkTheme = true) {
+        if (field == null) return@BottomSheetOverlay
+        Text(
+            text = field.title,
+            fontFamily = PixelFont,
+            fontWeight = FontWeight.Bold,
+            fontSize = 24.sp,
+            color = Color.White
+        )
+        Spacer(Modifier.height(10.dp))
+
+        if (field.suggestions.isNotEmpty()) {
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                field.suggestions.forEach { chip ->
+                    val currentItems = text.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                    val isSelected = currentItems.any { it.equals(chip, ignoreCase = true) }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(
+                                if (isSelected) field.accent.copy(alpha = 0.35f)
+                                else Color.White.copy(alpha = 0.10f)
+                            )
+                            .border(
+                                1.dp,
+                                if (isSelected) field.accent else PovColors.Line,
+                                RoundedCornerShape(999.dp)
+                            )
+                            .clickable {
+                                val nextList = if (isSelected) {
+                                    currentItems.filterNot { it.equals(chip, ignoreCase = true) }
+                                } else {
+                                    currentItems + chip
+                                }
+                                text = nextList.joinToString(", ")
+                            }
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            text = chip,
+                            fontFamily = BodyFont,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+
+        OutlinedTextField(
+            value = text,
+            onValueChange = { if (it.length <= 120) text = it },
+            placeholder = {
+                Text(
+                    text = field.placeholder,
+                    fontFamily = BodyFont,
+                    color = PovColors.Mute.copy(alpha = 0.7f)
+                )
+            },
+            textStyle = TextStyle(
+                fontFamily = BodyFont,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                color = Color.White
+            ),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = Color.White.copy(alpha = 0.08f),
+                unfocusedContainerColor = Color.White.copy(alpha = 0.08f),
+                focusedBorderColor = field.accent,
+                unfocusedBorderColor = PovColors.Line,
+                cursorColor = field.accent
+            ),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(92.dp)
+        )
+
+        Spacer(Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            PovPillButton(
+                text = "Cancel",
+                onClick = onDismiss,
+                variant = PovButtonVariant.GHOST,
+                height = 50.dp,
+                modifier = Modifier.weight(1f)
+            )
+            PovPillButton(
+                text = "Save",
+                onClick = { onSave(field, text.trim()) },
+                variant = PovButtonVariant.WHITE,
+                height = 50.dp,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+

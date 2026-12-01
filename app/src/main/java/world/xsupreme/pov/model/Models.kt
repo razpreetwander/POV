@@ -13,7 +13,7 @@ data class ProfileChecklist(
 ) {
     val strengthPercent: Int
         get() {
-            var score = 10 // Base account score matching HTML demo baseline
+            var score = 10
             if (photoAdded) score += 10
             if (linkShared) score += 30
             if (replied) score += 20
@@ -24,15 +24,34 @@ data class ProfileChecklist(
 }
 
 @Serializable
+data class BioDetails(
+    val birthday: String = "",
+    val school: String = "",
+    val passions: String = "",
+    val personalLife: String = "",
+    val redFlags: String = "",
+    val greenFlags: String = "",
+    val loveLanguage: String = "",
+    val starSign: String = "",
+    val socialLink: String = ""
+) {
+    val filledCount: Int
+        get() = listOf(
+            birthday, school, passions, personalLife,
+            redFlags, greenFlags, loveLanguage, starSign, socialLink
+        ).count { it.isNotBlank() }
+}
+
+@Serializable
 data class UserProfile(
     val id: String = "",
     val username: String = "",
     val avatarColorIndex: Int = 0,
     val avatarImagePath: String? = null,
-    val avatarEmoji: String? = null,
     val themeIndex: Int = 0,
     val customPrompt: String = "send me anonymous messages",
     val checklist: ProfileChecklist = ProfileChecklist(),
+    val bioDetails: BioDetails = BioDetails(),
     val isPro: Boolean = false
 )
 
@@ -66,12 +85,29 @@ enum class ShareTarget(val label: String, val badge: String) {
     WHATSAPP("WhatsApp", "WA")
 }
 
+enum class ProfileCategoryKey(
+    val title: String,
+    val promptHint: String,
+    val accentHex: Long,
+    val suggestions: List<String>
+) {
+    PASSIONS("passions", "e.g. music, gaming, photography", 0xFFE09F00, listOf("Music", "Gaming", "Photography", "Travel", "Coding", "Gym")),
+    PERSONAL_LIFE("personal life", "e.g. night owl, single, dog lover", 0xFFF97316, listOf("Night owl", "Coffee addict", "Introvert", "Extrovert", "Foodie")),
+    TV_MOVIES("tv & movies", "e.g. Spider-Man, Stranger Things", 0xFFEF4444, listOf("Spider-Man", "Anime", "Sci-Fi", "Comedy", "Thriller")),
+    RED_FLAGS("red flags", "e.g. overthinking, late replies", 0xFFB91C1C, listOf("Overthinking", "Late replies", "Sarcastic", "Stubborn", "Bad texter")),
+    GREEN_FLAGS("green flags", "e.g. loyal, good listener", 0xFF16A34A, listOf("Loyal", "Good listener", "Honest", "Funny", "Supportive")),
+    FAVORITE_SPOTS("favorite spots", "e.g. late night drives, cafe", 0xFF0D9488, listOf("Late night drives", "Coffee shop", "Rooftop", "Beach", "Gym")),
+    LOVE_LANGUAGE("love language", "e.g. quality time, words", 0xFFEC4899, listOf("Quality time", "Words of affirmation", "Physical touch", "Acts of service", "Gifts")),
+    LINKS("links", "e.g. ig: @username, snap: @user", 0xFF2563EB, listOf("Instagram", "Snapchat", "YouTube", "Spotify"))
+}
+
 sealed interface AppScreen {
     data object Splash : AppScreen
     data object HandleOnboarding : AppScreen
     data class PhotoOnboarding(val fromProfile: Boolean = false) : AppScreen
     data object Main : AppScreen
     data object Profile : AppScreen
+    data object Activity : AppScreen
     data object Settings : AppScreen
 }
 
@@ -91,5 +127,3 @@ val SampleDemoMessages = listOf(
     "i secretly admire your style so much",
     "drop your lockscreen wallpaper"
 )
-
-val AvatarMascotEmojis = listOf("🐵", "🐱", "🐼", "🦊", "🦄", "👻", "⚡")

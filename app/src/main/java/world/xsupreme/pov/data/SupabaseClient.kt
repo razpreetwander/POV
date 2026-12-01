@@ -100,7 +100,7 @@ class SupabaseClient {
     suspend fun saveProfile(profile: UserProfile): Boolean = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext true
         val clean = profile.username.lowercase().trim()
-        val avatarMarker = profile.avatarEmoji ?: "color:${profile.avatarColorIndex}"
+        val avatarMarker = if (!profile.avatarImagePath.isNullOrBlank()) "photo" else "color:${profile.avatarColorIndex}"
         val payload = SupabaseProfilePayload(
             id = clean,
             username = clean,

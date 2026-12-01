@@ -116,8 +116,7 @@ fun MainScreen(
     onCopyLink: () -> Unit,
     onShareCard: () -> Unit,
     onRefreshInbox: () -> Unit,
-    onOpenMessage: (PovMessage) -> Unit,
-    onOpenPro: () -> Unit
+    onOpenMessage: (PovMessage) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -164,8 +163,7 @@ fun MainScreen(
                     isRefreshing = isRefreshingInbox,
                     onRefresh = onRefreshInbox,
                     onOpenMessage = onOpenMessage,
-                    onGoToPlay = { onSelectTab(MainTab.PLAY) },
-                    onOpenPro = onOpenPro
+                    onGoToPlay = { onSelectTab(MainTab.PLAY) }
                 )
             }
         }
@@ -203,7 +201,6 @@ private fun MainHeader(
             username = profile.username,
             colorIndex = profile.avatarColorIndex,
             imagePath = profile.avatarImagePath,
-            emoji = profile.avatarEmoji,
             size = 40.dp,
             borderWidth = 2.dp,
             borderColor = Color.White.copy(alpha = 0.25f),
@@ -400,7 +397,6 @@ private fun PlayPane(
                             username = profile.username,
                             colorIndex = profile.avatarColorIndex,
                             imagePath = profile.avatarImagePath,
-                            emoji = profile.avatarEmoji,
                             size = 74.dp,
                             shape = innerItemShape,
                             borderWidth = 3.dp,
@@ -609,8 +605,7 @@ private fun InboxPane(
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
     onOpenMessage: (PovMessage) -> Unit,
-    onGoToPlay: () -> Unit,
-    onOpenPro: () -> Unit
+    onGoToPlay: () -> Unit
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         PullToRefreshBox(
@@ -663,7 +658,7 @@ private fun InboxPane(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 6.dp, bottom = 96.dp),
+                    contentPadding = PaddingValues(top = 6.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(messages, key = { it.id }) { msg ->
@@ -674,23 +669,6 @@ private fun InboxPane(
                         )
                     }
                 }
-            }
-        }
-
-        if (messages.isNotEmpty()) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 14.dp)
-            ) {
-                PovPillButton(
-                    text = "Who sent these? 👀",
-                    onClick = onOpenPro,
-                    variant = PovButtonVariant.HOT,
-                    height = 52.dp,
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
         }
     }
