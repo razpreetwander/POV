@@ -175,8 +175,7 @@ class MainActivity : ComponentActivity() {
                                 onCopyLink = vm::copyShareLink,
                                 onShareCard = vm::shareStoryCard,
                                 onRefreshInbox = vm::refreshInbox,
-                                onOpenMessage = vm::openMessage,
-                                onOpenPro = vm::openProSheet
+                                onOpenMessage = vm::openMessage
                             )
 
                             AppScreen.Profile -> ProfileScreen(
@@ -212,13 +211,11 @@ class MainActivity : ComponentActivity() {
                             AppScreen.Settings -> SettingsScreen(
                                 settings = state.settings,
                                 blockedCount = state.blockedSenders.size,
-                                isPro = state.profile.isPro,
                                 onBack = vm::backToMain,
                                 onToggleNewAlerts = vm::toggleNewMessageAlerts,
                                 onToggleProductUpdates = vm::toggleProductUpdates,
                                 onOpenBlockedSenders = vm::openBlockedSheet,
                                 onToggleOffensiveFilter = vm::toggleOffensiveFilter,
-                                onOpenPro = vm::openProSheet,
                                 onSendTestMessage = vm::sendTestMessage,
                                 onOpenLegal = { vm.openExternalLegal() },
                                 onLogout = vm::requestLogout,
@@ -241,8 +238,7 @@ class MainActivity : ComponentActivity() {
                         onSaveLocalReply = vm::saveReplyLocally,
                         onShareReplyCard = vm::shareReplyCard,
                         onDelete = vm::requestDeleteMessage,
-                        onReportAndBlock = vm::requestReportAndBlock,
-                        onOpenPro = vm::openProSheet
+                        onReportAndBlock = vm::requestReportAndBlock
                     )
 
                     BioSectionEditSheet(

@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import world.xsupreme.pov.model.PovMessage
 import world.xsupreme.pov.model.ShareTarget
 import world.xsupreme.pov.theme.BodyFont
+import world.xsupreme.pov.theme.LogoFont
 import world.xsupreme.pov.theme.PixelFont
 import world.xsupreme.pov.theme.PovColors
 import world.xsupreme.pov.theme.ReplyCardGradients
