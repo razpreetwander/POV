@@ -46,6 +46,12 @@ enum class UsernameCheckStatus {
     ERROR
 }
 
+data class AuthSession(
+    val userId: String,
+    val accessToken: String,
+    val refreshToken: String
+)
+
 class SupabaseClient {
     private val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
     private val anonKey = BuildConfig.SUPABASE_ANON_KEY
@@ -62,7 +68,12 @@ class SupabaseClient {
 
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
+    @Volatile
     private var userAccessToken: String? = null
+
+    fun setAuthToken(accessToken: String?) {
+        userAccessToken = accessToken?.takeIf { it.isNotBlank() }
+    }
 
     fun isConfigured(): Boolean {
         return baseUrl != "https://your-project.supabase.co" &&
@@ -121,7 +132,18 @@ class SupabaseClient {
         }.getOrDefault(UsernameCheckStatus.ERROR)
     }
 
-    suspend fun ensureAnonymousSession(): String? = withContext(Dispatchers.IO) {
+    private fun parseAuthSession(body: String): AuthSession? {
+        val obj = json.parseToJsonElement(body).jsonObject
+        val token = obj["access_token"]?.jsonPrimitive?.content
+        val refresh = obj["refresh_token"]?.jsonPrimitive?.content.orEmpty()
+        val uid = obj["user"]?.jsonObject?.get("id")?.jsonPrimitive?.content
+        return if (!token.isNullOrBlank() && !uid.isNullOrBlank()) {
+            userAccessToken = token
+            AuthSession(userId = uid, accessToken = token, refreshToken = refresh)
+        } else null
+    }
+
+    suspend fun ensureAnonymousSession(): AuthSession? = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext null
         runCatching {
             val req = Request.Builder()
@@ -132,14 +154,24 @@ class SupabaseClient {
                 .build()
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@runCatching null
-                val body = resp.body?.string().orEmpty()
-                val obj = json.parseToJsonElement(body).jsonObject
-                val token = obj["access_token"]?.jsonPrimitive?.content
-                val uid = obj["user"]?.jsonObject?.get("id")?.jsonPrimitive?.content
-                if (!token.isNullOrBlank() && !uid.isNullOrBlank()) {
-                    userAccessToken = token
-                    uid
-                } else null
+                parseAuthSession(resp.body?.string().orEmpty())
+            }
+        }.getOrNull()
+    }
+
+    suspend fun refreshSession(refreshToken: String): AuthSession? = withContext(Dispatchers.IO) {
+        if (!isConfigured() || refreshToken.isBlank()) return@withContext null
+        runCatching {
+            val payload = buildJsonObject { put("refresh_token", refreshToken) }.toString()
+            val req = Request.Builder()
+                .url("$baseUrl/auth/v1/token?grant_type=refresh_token")
+                .addHeader("apikey", anonKey)
+                .addHeader("Content-Type", "application/json")
+                .post(payload.toRequestBody(jsonMediaType))
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@runCatching null
+                parseAuthSession(resp.body?.string().orEmpty())
             }
         }.getOrNull()
     }

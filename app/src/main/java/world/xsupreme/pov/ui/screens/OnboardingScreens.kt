@@ -98,10 +98,10 @@ fun HandleOnboardingScreen(
 
     val hintText = when {
         username.isEmpty() -> "Pick something short & memorable, or tap a vibe below"
-        isChecking -> "Checking p0v.me/@$username..."
+        isChecking -> "Checking @$username..."
         errorMessage != null -> errorMessage
-        isValid && isAvailable -> "✓ p0v.me/@$username is available!"
-        isValid -> "p0v.me/@$username"
+        isValid && isAvailable -> "✓ @$username is available!"
+        isValid -> "p0v.me/u?u=$username"
         else -> "Use at least 3 characters (a-z, 0-9, _ or .)"
     }
 
@@ -129,7 +129,7 @@ fun HandleOnboardingScreen(
                     .padding(horizontal = 14.dp, vertical = 6.dp)
             ) {
                 Text(
-                    text = "p0v.me/@${username.ifBlank { "you" }}",
+                    text = "p0v.me/u?u=${username.ifBlank { "you" }}",
                     fontFamily = BodyFont,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,

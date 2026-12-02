@@ -47,6 +47,8 @@ data class PovUiState(
     val profile: UserProfile = UserProfile(),
     val draftUsername: String = "",
     val draftSupabaseUserId: String = "",
+    val draftSupabaseAccessToken: String = "",
+    val draftSupabaseRefreshToken: String = "",
     val usernameError: String? = null,
     val isUsernameAvailable: Boolean = false,
     val isCheckingUsername: Boolean = false,
@@ -135,8 +137,24 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
             delay(1350L)
 
             if (savedProfile != null && savedProfile.username.isNotBlank()) {
+                if (savedProfile.supabaseAccessToken.isNotBlank()) {
+                    supabase.setAuthToken(savedProfile.supabaseAccessToken)
+                }
+                if (savedProfile.supabaseRefreshToken.isNotBlank()) {
+                    val refreshed = supabase.refreshSession(savedProfile.supabaseRefreshToken)
+                    if (refreshed != null) {
+                        val updatedProfile = savedProfile.copy(
+                            supabaseUserId = refreshed.userId,
+                            supabaseAccessToken = refreshed.accessToken,
+                            supabaseRefreshToken = refreshed.refreshToken
+                        )
+                        storage.saveProfile(updatedProfile)
+                        _uiState.update { it.copy(profile = updatedProfile) }
+                    }
+                }
                 _uiState.update { it.copy(screen = AppScreen.Main) }
-                syncInboxAndRealtime(savedProfile.username, savedProfile.supabaseUserId)
+                val activeProfile = _uiState.value.profile
+                syncInboxAndRealtime(activeProfile.username, activeProfile.supabaseUserId)
             } else {
                 val suggestions = generateHandleSuggestions()
                 _uiState.update {
@@ -272,10 +290,12 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(isCheckingUsername = true, usernameError = null) }
             when (supabase.checkUsernameAvailability(username)) {
                 UsernameCheckStatus.AVAILABLE -> {
-                    val uid = supabase.ensureAnonymousSession().orEmpty()
+                    val session = supabase.ensureAnonymousSession()
                     _uiState.update {
                         it.copy(
-                            draftSupabaseUserId = uid,
+                            draftSupabaseUserId = session?.userId.orEmpty(),
+                            draftSupabaseAccessToken = session?.accessToken.orEmpty(),
+                            draftSupabaseRefreshToken = session?.refreshToken.orEmpty(),
                             isCheckingUsername = false,
                             isUsernameAvailable = true,
                             screen = AppScreen.PhotoOnboarding(fromProfile = false)
@@ -399,10 +419,22 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             state.draftSupabaseUserId.ifBlank { state.profile.supabaseUserId }
         }
+        val accessToken = if (isFromProfile) {
+            state.profile.supabaseAccessToken
+        } else {
+            state.draftSupabaseAccessToken.ifBlank { state.profile.supabaseAccessToken }
+        }
+        val refreshToken = if (isFromProfile) {
+            state.profile.supabaseRefreshToken
+        } else {
+            state.draftSupabaseRefreshToken.ifBlank { state.profile.supabaseRefreshToken }
+        }
 
         val newProfile = state.profile.copy(
             id = finalUsername,
             supabaseUserId = supabaseUid,
+            supabaseAccessToken = accessToken,
+            supabaseRefreshToken = refreshToken,
             username = finalUsername,
             avatarColorIndex = if (skip) state.profile.avatarColorIndex else state.draftAvatarColorIndex,
             avatarImagePath = if (skip) null else state.draftAvatarImagePath,

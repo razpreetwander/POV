@@ -39,12 +39,12 @@ object ShareUtils {
 
     fun getUserLink(username: String, slug: String = ""): String {
         val clean = username.trim().removePrefix("@").ifBlank { "username" }
-        return "${BuildConfig.WEBSITE_URL}/@$clean"
+        return "${BuildConfig.WEBSITE_URL}/u?u=$clean"
     }
 
     fun getDisplayLink(username: String): String {
         val clean = username.trim().removePrefix("@").ifBlank { "username" }
-        return "p0v.me/@$clean"
+        return "p0v.me/u?u=$clean"
     }
 
     fun copyToClipboard(context: Context, text: String) {

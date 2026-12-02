@@ -85,6 +85,8 @@ data class BioDetails(
 data class UserProfile(
     val id: String = "",
     val supabaseUserId: String = "",
+    val supabaseAccessToken: String = "",
+    val supabaseRefreshToken: String = "",
     val username: String = "",
     val avatarColorIndex: Int = 0,
     val avatarImagePath: String? = null,
