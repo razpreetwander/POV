@@ -584,11 +584,7 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveBioDetails(updatedBio: BioDetails) {
         val current = _uiState.value.profile
-        val nextName = updatedBio.displayName.trim().ifBlank { current.displayName }
-        val nextProfile = current.copy(
-            displayName = nextName,
-            bioDetails = updatedBio.copy(displayName = nextName)
-        )
+        val nextProfile = current.copy(bioDetails = updatedBio)
         storage.saveProfile(nextProfile)
         _uiState.update {
             it.copy(
