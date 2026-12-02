@@ -621,7 +621,7 @@ fun ProModalSheet(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Cancel anytime • pov.xsupreme.world",
+            text = "Cancel anytime • p0v.me",
             fontFamily = BodyFont,
             fontSize = 12.sp,
             color = PovColors.Mute,

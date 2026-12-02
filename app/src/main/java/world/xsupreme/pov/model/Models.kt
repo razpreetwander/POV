@@ -84,6 +84,7 @@ data class BioDetails(
 @Serializable
 data class UserProfile(
     val id: String = "",
+    val supabaseUserId: String = "",
     val username: String = "",
     val avatarColorIndex: Int = 0,
     val avatarImagePath: String? = null,
@@ -99,7 +100,7 @@ data class PovMessage(
     val id: String,
     @SerialName("recipient_id") val recipientId: String = "",
     @SerialName("prompt_text") val promptText: String = "send me anonymous messages",
-    val content: String,
+    @SerialName("body") val content: String = "",
     @SerialName("reply_text") val replyText: String? = null,
     @SerialName("sender_ip_hash") val senderIpHash: String = "",
     @SerialName("is_read") val isRead: Boolean = false,

@@ -17,6 +17,7 @@ import world.xsupreme.pov.data.LocalStorage
 import world.xsupreme.pov.data.OffensiveFilter
 import world.xsupreme.pov.data.ShareUtils
 import world.xsupreme.pov.data.SupabaseClient
+import world.xsupreme.pov.data.UsernameCheckStatus
 import world.xsupreme.pov.data.toIsoString
 import world.xsupreme.pov.model.AppScreen
 import world.xsupreme.pov.model.AppSettings
@@ -45,9 +46,11 @@ data class PovUiState(
     val activeTab: MainTab = MainTab.PLAY,
     val profile: UserProfile = UserProfile(),
     val draftUsername: String = "",
+    val draftSupabaseUserId: String = "",
     val usernameError: String? = null,
     val isUsernameAvailable: Boolean = false,
     val isCheckingUsername: Boolean = false,
+    val suggestedUsernames: List<String> = emptyList(),
     val draftAvatarColorIndex: Int = 0,
     val draftAvatarImagePath: String? = null,
     val pendingCropBitmap: Bitmap? = null,
@@ -90,9 +93,25 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
 
     private var realtimeUnsubscribe: (() -> Unit)? = null
     private var toastJob: kotlinx.coroutines.Job? = null
+    private var usernameCheckJob: kotlinx.coroutines.Job? = null
 
     init {
         bootstrap()
+    }
+
+    private fun generateHandleSuggestions(): List<String> {
+        val adj = listOf("neon", "vibe", "midnight", "cloud", "solar", "velvet", "pixel", "echo", "lunar", "hyper", "nova", "chill")
+        val noun = listOf("fox", "wave", "soul", "spark", "mint", "star", "ghost", "drift", "glow", "zen", "dash", "pulse")
+        return (1..3).map {
+            val num = (10..99).random()
+            "${adj.random()}_${noun.random()}$num"
+        }.distinct()
+    }
+
+    fun shuffleHandle() {
+        val next = generateHandleSuggestions()
+        _uiState.update { it.copy(suggestedUsernames = next) }
+        next.firstOrNull()?.let { onDraftUsernameChange(it) }
     }
 
     private fun bootstrap() {
@@ -117,9 +136,15 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
 
             if (savedProfile != null && savedProfile.username.isNotBlank()) {
                 _uiState.update { it.copy(screen = AppScreen.Main) }
-                syncInboxAndRealtime(savedProfile.username)
+                syncInboxAndRealtime(savedProfile.username, savedProfile.supabaseUserId)
             } else {
-                _uiState.update { it.copy(screen = AppScreen.HandleOnboarding) }
+                val suggestions = generateHandleSuggestions()
+                _uiState.update {
+                    it.copy(
+                        screen = AppScreen.HandleOnboarding,
+                        suggestedUsernames = suggestions
+                    )
+                }
             }
         }
     }
@@ -180,48 +205,110 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
     // --- Onboarding & Interactive Photo Cropper ---
 
     fun onDraftUsernameChange(input: String) {
-        val cleaned = input.lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it == '_' }.take(20)
-        val error = when {
-            cleaned.isEmpty() -> null
-            cleaned.length < 3 -> "Use at least 3 characters: a-z, 0-9 and _"
-            else -> null
+        val cleaned = input.lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it == '_' || it == '.' }.take(20)
+        usernameCheckJob?.cancel()
+        if (cleaned.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    draftUsername = "",
+                    usernameError = null,
+                    isUsernameAvailable = false,
+                    isCheckingUsername = false
+                )
+            }
+            return
         }
+        if (cleaned.length < 3) {
+            _uiState.update {
+                it.copy(
+                    draftUsername = cleaned,
+                    usernameError = "Use at least 3 characters (a-z, 0-9, _ or .)",
+                    isUsernameAvailable = false,
+                    isCheckingUsername = false
+                )
+            }
+            return
+        }
+
         _uiState.update {
             it.copy(
                 draftUsername = cleaned,
-                usernameError = error,
-                isUsernameAvailable = cleaned.length >= 3
+                usernameError = null,
+                isUsernameAvailable = false,
+                isCheckingUsername = true
             )
+        }
+
+        usernameCheckJob = viewModelScope.launch {
+            delay(350L)
+            val status = supabase.checkUsernameAvailability(cleaned)
+            if (_uiState.value.draftUsername != cleaned) return@launch
+            when (status) {
+                UsernameCheckStatus.AVAILABLE -> _uiState.update {
+                    it.copy(isCheckingUsername = false, isUsernameAvailable = true, usernameError = null)
+                }
+                UsernameCheckStatus.TAKEN -> _uiState.update {
+                    it.copy(isCheckingUsername = false, isUsernameAvailable = false, usernameError = "Already taken — try another!")
+                }
+                UsernameCheckStatus.INVALID -> _uiState.update {
+                    it.copy(isCheckingUsername = false, isUsernameAvailable = false, usernameError = "Use 3–20 characters: a-z, 0-9, _ or .")
+                }
+                UsernameCheckStatus.ERROR -> _uiState.update {
+                    it.copy(isCheckingUsername = false, isUsernameAvailable = false, usernameError = "Check connection and try again")
+                }
+            }
         }
     }
 
     fun submitUsername() {
         val username = _uiState.value.draftUsername
         if (username.length < 3) {
-            _uiState.update { it.copy(usernameError = "Use at least 3 characters: a-z, 0-9 and _") }
+            _uiState.update { it.copy(usernameError = "Use at least 3 characters (a-z, 0-9, _ or .)") }
             return
         }
 
+        usernameCheckJob?.cancel()
         viewModelScope.launch {
             _uiState.update { it.copy(isCheckingUsername = true, usernameError = null) }
-            val available = supabase.checkUsernameAvailable(username)
-            if (!available) {
-                _uiState.update {
-                    it.copy(
-                        isCheckingUsername = false,
-                        isUsernameAvailable = false,
-                        usernameError = "Username is already taken. Try another!"
-                    )
+            when (supabase.checkUsernameAvailability(username)) {
+                UsernameCheckStatus.AVAILABLE -> {
+                    val uid = supabase.ensureAnonymousSession().orEmpty()
+                    _uiState.update {
+                        it.copy(
+                            draftSupabaseUserId = uid,
+                            isCheckingUsername = false,
+                            isUsernameAvailable = true,
+                            screen = AppScreen.PhotoOnboarding(fromProfile = false)
+                        )
+                    }
                 }
-                return@launch
-            }
-
-            _uiState.update {
-                it.copy(
-                    isCheckingUsername = false,
-                    isUsernameAvailable = true,
-                    screen = AppScreen.PhotoOnboarding(fromProfile = false)
-                )
+                UsernameCheckStatus.TAKEN -> {
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUsername = false,
+                            isUsernameAvailable = false,
+                            usernameError = "That username is already taken. Pick another!"
+                        )
+                    }
+                }
+                UsernameCheckStatus.INVALID -> {
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUsername = false,
+                            isUsernameAvailable = false,
+                            usernameError = "Use 3–20 characters: a-z, 0-9, _ or ."
+                        )
+                    }
+                }
+                UsernameCheckStatus.ERROR -> {
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUsername = false,
+                            isUsernameAvailable = false,
+                            usernameError = "Couldn't reach server. Check internet & retry."
+                        )
+                    }
+                }
             }
         }
     }
@@ -307,8 +394,15 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
             photoAdded = state.profile.checklist.photoAdded || hasPhoto
         )
 
+        val supabaseUid = if (isFromProfile) {
+            state.profile.supabaseUserId
+        } else {
+            state.draftSupabaseUserId.ifBlank { state.profile.supabaseUserId }
+        }
+
         val newProfile = state.profile.copy(
             id = finalUsername,
+            supabaseUserId = supabaseUid,
             username = finalUsername,
             avatarColorIndex = if (skip) state.profile.avatarColorIndex else state.draftAvatarColorIndex,
             avatarImagePath = if (skip) null else state.draftAvatarImagePath,
@@ -327,7 +421,7 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
             supabase.saveProfile(newProfile)
         }
         if (!isFromProfile) {
-            syncInboxAndRealtime(finalUsername)
+            syncInboxAndRealtime(finalUsername, supabaseUid)
         }
     }
 
@@ -398,10 +492,11 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- Inbox & Message Detail Actions ---
 
-    private fun syncInboxAndRealtime(username: String) {
+    private fun syncInboxAndRealtime(username: String, supabaseUserId: String = "") {
         refreshInbox()
         realtimeUnsubscribe?.invoke()
-        realtimeUnsubscribe = supabase.subscribeToMessages(username, viewModelScope) { incoming ->
+        val recipientKey = supabaseUserId.ifBlank { username }
+        realtimeUnsubscribe = supabase.subscribeToMessages(recipientKey, viewModelScope) { incoming ->
             viewModelScope.launch {
                 val current = _uiState.value.messages
                 if (current.none { it.id == incoming.id }) {
@@ -412,20 +507,22 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
                         showToast("New anonymous message!")
                     }
                 }
+                supabase.deleteDeliveredMessages(listOf(incoming.id))
             }
         }
     }
 
     fun refreshInbox() {
-        val username = _uiState.value.profile.username
-        if (username.isBlank() || !supabase.isConfigured()) return
+        val profile = _uiState.value.profile
+        val username = profile.username
+        if ((username.isBlank() && profile.supabaseUserId.isBlank()) || !supabase.isConfigured()) return
 
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshingInbox = true) }
-            val remote = supabase.fetchMessages(username)
+            val remote = supabase.fetchMessages(username, profile.supabaseUserId)
             if (remote.isNotEmpty()) {
                 val localById = _uiState.value.messages.associateBy { it.id }
-                val merged = remote.map { msg ->
+                val remoteMerged = remote.map { msg ->
                     val existing = localById[msg.id]
                     if (existing != null) {
                         msg.copy(
@@ -434,8 +531,13 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     } else msg
                 }
+                val remoteIds = remoteMerged.map { it.id }.toSet()
+                val localOnly = _uiState.value.messages.filterNot { it.id in remoteIds }
+                val merged = (remoteMerged + localOnly).sortedByDescending { it.createdAt }
                 storage.saveMessages(merged)
                 _uiState.update { it.copy(messages = merged) }
+                // Delete delivered messages from server once saved on device
+                supabase.deleteDeliveredMessages(remote.map { it.id })
             }
             _uiState.update { it.copy(isRefreshingInbox = false) }
         }
@@ -720,8 +822,8 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openExternalLegal(path: String = "") {
         val ctx = getApplication<Application>().applicationContext
-        ShareUtils.openUrl(ctx, "https://pov.xsupreme.world$path")
-        showToast("Opens on pov.xsupreme.world")
+        ShareUtils.openUrl(ctx, "https://p0v.me$path")
+        showToast("Opens on p0v.me")
     }
 
     fun requestLogout() {

@@ -5,13 +5,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-val supabaseUrl = System.getenv("SUPABASE_URL")?.takeIf { it.isNotBlank() }
-    ?: project.findProperty("SUPABASE_URL")?.toString()?.takeIf { it.isNotBlank() }
-    ?: "https://your-project.supabase.co"
+val supabaseUrl = "https://aglnqyjjvplaqtlxlrae.supabase.co"
 
-val supabaseAnonKey = System.getenv("SUPABASE_ANON_KEY")?.takeIf { it.isNotBlank() }
-    ?: project.findProperty("SUPABASE_ANON_KEY")?.toString()?.takeIf { it.isNotBlank() }
-    ?: "your-anon-key"
+val supabaseAnonKey = "sb_publishable_0oeh1KUzEBzv2uITnVEHYg_KuKUKg6-"
 
 android {
     namespace = "world.xsupreme.pov"
@@ -26,7 +22,7 @@ android {
 
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
-        buildConfigField("String", "WEBSITE_URL", "\"https://pov.xsupreme.world\"")
+        buildConfigField("String", "WEBSITE_URL", "\"https://p0v.me\"")
 
         vectorDrawables {
             useSupportLibrary = true

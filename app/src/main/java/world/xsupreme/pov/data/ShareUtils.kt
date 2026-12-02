@@ -39,16 +39,12 @@ object ShareUtils {
 
     fun getUserLink(username: String, slug: String = ""): String {
         val clean = username.trim().removePrefix("@").ifBlank { "username" }
-        return if (slug.isNotBlank()) {
-            "${BuildConfig.WEBSITE_URL}/@$clean/$slug"
-        } else {
-            "${BuildConfig.WEBSITE_URL}/@$clean"
-        }
+        return "${BuildConfig.WEBSITE_URL}/@$clean"
     }
 
     fun getDisplayLink(username: String): String {
         val clean = username.trim().removePrefix("@").ifBlank { "username" }
-        return "pov.xsupreme.world/@$clean"
+        return "p0v.me/@$clean"
     }
 
     fun copyToClipboard(context: Context, text: String) {
@@ -92,9 +88,9 @@ object ShareUtils {
     ) {
         val uri = renderReplyCardUri(context, promptText, messageContent, replyText, gradientIndex)
         val shareText = if (replyText.isNotBlank()) {
-            "Q: $messageContent\nA: $replyText — pov.xsupreme.world"
+            "Q: $messageContent\nA: $replyText — p0v.me"
         } else {
-            "$messageContent — pov.xsupreme.world"
+            "$messageContent — p0v.me"
         }
         launchShareIntent(context, uri, shareText, target)
     }
@@ -467,7 +463,7 @@ object ShareUtils {
                 typeface = pixelTypeface
                 textAlign = Paint.Align.CENTER
             }
-            canvas.drawText("pov.xsupreme.world", width / 2f, bodyBottom + 96f, brandPaint)
+            canvas.drawText("p0v.me", width / 2f, bodyBottom + 96f, brandPaint)
 
             saveBitmapToCacheUri(context, bitmap, "pov_reply_${System.currentTimeMillis()}.png")
         }.getOrNull()

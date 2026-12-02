@@ -138,7 +138,10 @@ class MainActivity : ComponentActivity() {
                                 username = state.draftUsername,
                                 errorMessage = state.usernameError,
                                 isChecking = state.isCheckingUsername,
+                                isAvailable = state.isUsernameAvailable,
+                                suggestions = state.suggestedUsernames,
                                 onUsernameChange = vm::onDraftUsernameChange,
+                                onShuffle = vm::shuffleHandle,
                                 onContinue = vm::submitUsername
                             )
 
