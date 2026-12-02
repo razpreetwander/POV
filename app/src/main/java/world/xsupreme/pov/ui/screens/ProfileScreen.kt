@@ -278,8 +278,8 @@ fun ProfileScreen(
                     ) {
                         AvatarView(
                             username = profile.username,
-                            avatarColorIndex = profile.avatarColorIndex,
-                            avatarImagePath = profile.avatarImagePath,
+                            colorIndex = profile.avatarColorIndex,
+                            imagePath = profile.avatarImagePath,
                             size = 122.dp,
                             borderWidth = 0.dp
                         )
@@ -533,7 +533,7 @@ fun ProfileScreen(
                 iconTint = Color(0xFFFF69B4),
                 icon = Icons.Rounded.Whatshot,
                 label = "Play Confessions & reply to 1 question",
-                done = checklist.repliedToQuestion && checklist.confessionShared,
+                done = checklist.replied && checklist.confessionShared,
                 onClick = onPlayConfessions
             )
             SheetChecklistRow(
@@ -541,7 +541,7 @@ fun ProfileScreen(
                 iconTint = Color(0xFFE59D00),
                 icon = Icons.Rounded.Link,
                 label = "Copy POV link for your bio",
-                done = checklist.addedLinkToInstaBio,
+                done = checklist.instaBioAdded,
                 onClick = onCopyBioLink
             )
 
