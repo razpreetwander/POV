@@ -87,7 +87,7 @@ fun HandleOnboardingScreen(
     val hintColor by animateColorAsState(
         targetValue = when {
             errorMessage != null && username.isNotEmpty() -> PovColors.Hot
-            isChecking -> PovColors.BlueSoft
+            isChecking -> Color(0xFF7EC8FF)
             isValid && isAvailable -> PovColors.Ok
             username.isNotEmpty() && !isValid -> PovColors.Hot
             else -> PovColors.Mute
@@ -133,7 +133,7 @@ fun HandleOnboardingScreen(
                     fontFamily = BodyFont,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
-                    color = PovColors.BlueSoft
+                    color = Color(0xFF7EC8FF)
                 )
             }
 
@@ -176,7 +176,7 @@ fun HandleOnboardingScreen(
                     fontFamily = BodyFont,
                     fontWeight = FontWeight.Bold,
                     fontSize = 19.sp,
-                    color = PovColors.BlueSoft
+                    color = Color(0xFF7EC8FF)
                 )
                 Spacer(Modifier.width(6.dp))
                 BasicTextField(
@@ -260,7 +260,7 @@ fun HandleOnboardingScreen(
                             fontFamily = BodyFont,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,
-                            color = PovColors.BlueSoft
+                            color = Color(0xFF7EC8FF)
                         )
                     }
                 }
