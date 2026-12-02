@@ -657,116 +657,422 @@ private fun ProPerkRow(emoji: String, title: String, subtitle: String) {
 @Composable
 fun BioSectionEditSheet(
     field: BioSectionField?,
-    initialValue: String,
+    bioDetails: world.xsupreme.pov.model.BioDetails,
     onDismiss: () -> Unit,
-    onSave: (BioSectionField, String) -> Unit
+    onSave: (world.xsupreme.pov.model.BioDetails) -> Unit
 ) {
-    var text by remember(field, initialValue) { mutableStateOf(initialValue) }
+    var draft by remember(field, bioDetails) { mutableStateOf(bioDetails) }
+    var chipInput by remember(field) { mutableStateOf("") }
+    var chipInput2 by remember(field) { mutableStateOf("") }
 
     BottomSheetOverlay(visible = field != null, onDismiss = onDismiss, darkTheme = true) {
         if (field == null) return@BottomSheetOverlay
-        Text(
-            text = field.title,
-            fontFamily = PixelFont,
-            fontWeight = FontWeight.Bold,
-            fontSize = 24.sp,
-            color = Color.White
-        )
-        Spacer(Modifier.height(10.dp))
-
-        if (field.suggestions.isNotEmpty()) {
-            androidx.compose.foundation.layout.FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                field.suggestions.forEach { chip ->
-                    val currentItems = text.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                    val isSelected = currentItems.any { it.equals(chip, ignoreCase = true) }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(
-                                if (isSelected) field.accent.copy(alpha = 0.35f)
-                                else Color.White.copy(alpha = 0.10f)
-                            )
-                            .border(
-                                1.dp,
-                                if (isSelected) field.accent else PovColors.Line,
-                                RoundedCornerShape(999.dp)
-                            )
-                            .clickable {
-                                val nextList = if (isSelected) {
-                                    currentItems.filterNot { it.equals(chip, ignoreCase = true) }
-                                } else {
-                                    currentItems + chip
-                                }
-                                text = nextList.joinToString(", ")
-                            }
-                            .padding(horizontal = 12.dp, vertical = 7.dp)
-                    ) {
-                        Text(
-                            text = chip,
-                            fontFamily = BodyFont,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                            color = Color.White
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-        }
-
-        OutlinedTextField(
-            value = text,
-            onValueChange = { if (it.length <= 120) text = it },
-            placeholder = {
-                Text(
-                    text = field.placeholder,
-                    fontFamily = BodyFont,
-                    color = PovColors.Mute.copy(alpha = 0.7f)
-                )
-            },
-            textStyle = TextStyle(
-                fontFamily = BodyFont,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 16.sp,
-                color = Color.White
-            ),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Color.White.copy(alpha = 0.08f),
-                unfocusedContainerColor = Color.White.copy(alpha = 0.08f),
-                focusedBorderColor = field.accent,
-                unfocusedBorderColor = PovColors.Line,
-                cursorColor = field.accent
-            ),
-            shape = RoundedCornerShape(18.dp),
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(92.dp)
-        )
-
-        Spacer(Modifier.height(14.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                .heightIn(max = 540.dp)
+                .verticalScroll(rememberScrollState())
         ) {
-            PovPillButton(
-                text = "Cancel",
-                onClick = onDismiss,
-                variant = PovButtonVariant.GHOST,
-                height = 50.dp,
-                modifier = Modifier.weight(1f)
+            Text(
+                text = field.title,
+                fontFamily = PixelFont,
+                fontWeight = FontWeight.Bold,
+                fontSize = 24.sp,
+                color = Color.White
             )
-            PovPillButton(
-                text = "Save",
-                onClick = { onSave(field, text.trim()) },
-                variant = PovButtonVariant.WHITE,
-                height = 50.dp,
-                modifier = Modifier.weight(1f)
-            )
+            Spacer(Modifier.height(12.dp))
+
+            when (field) {
+                BioSectionField.BASICS -> {
+                    SheetInput("Display name", draft.displayName, { draft = draft.copy(displayName = it.take(30)) }, "Your name", field.accent)
+                    Spacer(Modifier.height(10.dp))
+                    SheetInput("Birthday (YYYY-MM-DD)", draft.birthday, { draft = draft.copy(birthday = it.take(16)) }, "e.g. 2006-12-01", field.accent)
+                    Spacer(Modifier.height(10.dp))
+                    ChoiceChipsRow(
+                        label = "Gender",
+                        options = listOf("Female", "Male", "Non-binary", "Prefer not to say"),
+                        selected = draft.gender,
+                        accent = field.accent,
+                        onSelect = { draft = draft.copy(gender = it) }
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SheetInput("City", draft.city, { draft = draft.copy(city = it.take(40)) }, "Where you live", field.accent)
+                    Spacer(Modifier.height(10.dp))
+                    SheetInput("Bio", draft.bio, { draft = draft.copy(bio = it.take(150)) }, "A line about you", field.accent, multiline = true)
+                }
+
+                BioSectionField.PASSIONS -> ChipEditor(
+                    label = "What are you into?",
+                    items = draft.passions,
+                    input = chipInput,
+                    onInputChange = { chipInput = it },
+                    suggestions = listOf("Music", "Gaming", "Travel", "Photography", "Cricket", "Football", "Coding", "Art", "Cooking", "Reading", "Dancing", "Fitness"),
+                    accent = field.accent,
+                    onAdd = { item ->
+                        if (draft.passions.size < 10 && draft.passions.none { it.equals(item, true) }) {
+                            draft = draft.copy(passions = draft.passions + item)
+                        }
+                    },
+                    onRemove = { item -> draft = draft.copy(passions = draft.passions - item) }
+                )
+
+                BioSectionField.PERSONAL_LIFE -> {
+                    ChoiceChipsRow(
+                        label = "Relationship status",
+                        options = listOf("Single", "In a relationship", "It's complicated", "Prefer not to say"),
+                        selected = draft.relationshipStatus,
+                        accent = field.accent,
+                        onSelect = { draft = draft.copy(relationshipStatus = it) }
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SheetInput("Hometown", draft.hometown, { draft = draft.copy(hometown = it.take(40)) }, "Your hometown", field.accent)
+                    Spacer(Modifier.height(10.dp))
+                    SheetInput("Languages", draft.languages, { draft = draft.copy(languages = it.take(60)) }, "e.g. Hindi, English", field.accent)
+                    Spacer(Modifier.height(10.dp))
+                    SheetInput("Pets", draft.pets, { draft = draft.copy(pets = it.take(40)) }, "e.g. Dog named Bruno", field.accent)
+                    Spacer(Modifier.height(10.dp))
+                    SheetInput("About my life", draft.aboutLife, { draft = draft.copy(aboutLife = it.take(200)) }, "A little about your life...", field.accent, multiline = true)
+                }
+
+                BioSectionField.TV_MOVIES -> {
+                    ChipEditor(
+                        label = "Favorite shows",
+                        items = draft.favShows,
+                        input = chipInput,
+                        onInputChange = { chipInput = it },
+                        suggestions = listOf("Stranger Things", "Friends", "Breaking Bad", "Anime", "Mirzapur"),
+                        accent = field.accent,
+                        onAdd = { item ->
+                            if (draft.favShows.size < 8 && draft.favShows.none { it.equals(item, true) }) {
+                                draft = draft.copy(favShows = draft.favShows + item)
+                            }
+                        },
+                        onRemove = { item -> draft = draft.copy(favShows = draft.favShows - item) }
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    ChipEditor(
+                        label = "Favorite movies",
+                        items = draft.favMovies,
+                        input = chipInput2,
+                        onInputChange = { chipInput2 = it },
+                        suggestions = listOf("Interstellar", "Spider-Man", "Inception", "3 Idiots"),
+                        accent = field.accent,
+                        onAdd = { item ->
+                            if (draft.favMovies.size < 8 && draft.favMovies.none { it.equals(item, true) }) {
+                                draft = draft.copy(favMovies = draft.favMovies + item)
+                            }
+                        },
+                        onRemove = { item -> draft = draft.copy(favMovies = draft.favMovies - item) }
+                    )
+                }
+
+                BioSectionField.RED_FLAGS -> ChipEditor(
+                    label = "My red flags",
+                    items = draft.redFlags,
+                    input = chipInput,
+                    onInputChange = { chipInput = it },
+                    suggestions = listOf("Late replies", "Overthinking", "Stubborn", "Bad texter", "Sarcastic"),
+                    accent = field.accent,
+                    onAdd = { item ->
+                        if (draft.redFlags.size < 5 && draft.redFlags.none { it.equals(item, true) }) {
+                            draft = draft.copy(redFlags = draft.redFlags + item)
+                        }
+                    },
+                    onRemove = { item -> draft = draft.copy(redFlags = draft.redFlags - item) }
+                )
+
+                BioSectionField.GREEN_FLAGS -> ChipEditor(
+                    label = "My green flags",
+                    items = draft.greenFlags,
+                    input = chipInput,
+                    onInputChange = { chipInput = it },
+                    suggestions = listOf("Good listener", "Loyal", "Honest", "Funny", "Supportive"),
+                    accent = field.accent,
+                    onAdd = { item ->
+                        if (draft.greenFlags.size < 5 && draft.greenFlags.none { it.equals(item, true) }) {
+                            draft = draft.copy(greenFlags = draft.greenFlags + item)
+                        }
+                    },
+                    onRemove = { item -> draft = draft.copy(greenFlags = draft.greenFlags - item) }
+                )
+
+                BioSectionField.FAVORITE_SPOTS -> ChipEditor(
+                    label = "Places I love",
+                    items = draft.favoriteSpots,
+                    input = chipInput,
+                    onInputChange = { chipInput = it },
+                    suggestions = listOf("Late night drives", "Coffee shop", "Rooftop", "Beach", "Gym"),
+                    accent = field.accent,
+                    onAdd = { item ->
+                        if (draft.favoriteSpots.size < 8 && draft.favoriteSpots.none { it.equals(item, true) }) {
+                            draft = draft.copy(favoriteSpots = draft.favoriteSpots + item)
+                        }
+                    },
+                    onRemove = { item -> draft = draft.copy(favoriteSpots = draft.favoriteSpots - item) }
+                )
+
+                BioSectionField.STANDARDS -> ChipEditor(
+                    label = "What I look for",
+                    items = draft.standards,
+                    input = chipInput,
+                    onInputChange = { chipInput = it },
+                    suggestions = listOf("Respect", "Effort", "Sense of humor", "Communication", "Loyalty"),
+                    accent = field.accent,
+                    onAdd = { item ->
+                        if (draft.standards.size < 8 && draft.standards.none { it.equals(item, true) }) {
+                            draft = draft.copy(standards = draft.standards + item)
+                        }
+                    },
+                    onRemove = { item -> draft = draft.copy(standards = draft.standards - item) }
+                )
+
+                BioSectionField.LOVE_LANGUAGE -> {
+                    ChoiceChipsRow(
+                        label = "My love language",
+                        options = listOf("Words of affirmation", "Quality time", "Receiving gifts", "Acts of service", "Physical touch"),
+                        selected = draft.loveLanguage,
+                        accent = field.accent,
+                        onSelect = { draft = draft.copy(loveLanguage = it) }
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SheetInput("Note (optional)", draft.loveNote, { draft = draft.copy(loveNote = it.take(120)) }, "Add a note...", field.accent, multiline = true)
+                }
+
+                BioSectionField.STAR_SIGNS -> {
+                    val signs = listOf("Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces")
+                    val detected = world.xsupreme.pov.model.sunSignFromBirthday(draft.birthday)
+                    if (detected != null) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(field.accent.copy(alpha = 0.25f))
+                                .border(1.dp, field.accent, RoundedCornerShape(999.dp))
+                                .clickable { draft = draft.copy(sunSign = detected) }
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) {
+                            Text("Use my birthday ($detected)", fontFamily = BodyFont, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+                        }
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    ChoiceChipsRow("Sun sign", signs, draft.sunSign, field.accent) { draft = draft.copy(sunSign = it) }
+                    Spacer(Modifier.height(10.dp))
+                    ChoiceChipsRow("Moon sign", signs, draft.moonSign, field.accent) { draft = draft.copy(moonSign = it) }
+                    Spacer(Modifier.height(10.dp))
+                    ChoiceChipsRow("Rising sign", signs, draft.risingSign, field.accent) { draft = draft.copy(risingSign = it) }
+                }
+
+                BioSectionField.LINKS -> {
+                    SheetInput("Instagram (@handle)", draft.instagram, { draft = draft.copy(instagram = it.removePrefix("@").take(30)) }, "username", field.accent)
+                    Spacer(Modifier.height(8.dp))
+                    SheetInput("Snapchat (@handle)", draft.snapchat, { draft = draft.copy(snapchat = it.removePrefix("@").take(30)) }, "username", field.accent)
+                    Spacer(Modifier.height(8.dp))
+                    SheetInput("X / Twitter (@handle)", draft.xHandle, { draft = draft.copy(xHandle = it.removePrefix("@").take(30)) }, "username", field.accent)
+                    Spacer(Modifier.height(8.dp))
+                    SheetInput("YouTube (@handle)", draft.youtube, { draft = draft.copy(youtube = it.removePrefix("@").take(30)) }, "channel", field.accent)
+                    Spacer(Modifier.height(8.dp))
+                    SheetInput("TikTok (@handle)", draft.tiktok, { draft = draft.copy(tiktok = it.removePrefix("@").take(30)) }, "username", field.accent)
+                    Spacer(Modifier.height(8.dp))
+                    SheetInput("Website (https://...)", draft.website, { draft = draft.copy(website = it.take(100)) }, "https://example.com", field.accent)
+                }
+
+                BioSectionField.SCHOOLS -> ChipEditor(
+                    label = "Schools & Colleges",
+                    items = draft.schools,
+                    input = chipInput,
+                    onInputChange = { chipInput = it },
+                    suggestions = emptyList(),
+                    accent = field.accent,
+                    onAdd = { item ->
+                        if (draft.schools.size < 5 && draft.schools.none { it.equals(item, true) }) {
+                            draft = draft.copy(schools = draft.schools + item)
+                        }
+                    },
+                    onRemove = { item -> draft = draft.copy(schools = draft.schools - item) }
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                PovPillButton(
+                    text = "Cancel",
+                    onClick = onDismiss,
+                    variant = PovButtonVariant.GHOST,
+                    height = 50.dp,
+                    modifier = Modifier.weight(1f)
+                )
+                PovPillButton(
+                    text = "Save",
+                    onClick = { onSave(draft) },
+                    variant = PovButtonVariant.WHITE,
+                    height = 50.dp,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
+
+@Composable
+private fun SheetInput(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    accent: Color,
+    multiline: Boolean = false
+) {
+    Text(label, fontFamily = BodyFont, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PovColors.Lilac)
+    Spacer(Modifier.height(4.dp))
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = !multiline,
+        placeholder = { Text(placeholder, fontFamily = BodyFont, color = PovColors.Mute.copy(alpha = 0.65f)) },
+        textStyle = TextStyle(fontFamily = BodyFont, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = Color.White.copy(alpha = 0.08f),
+            unfocusedContainerColor = Color.White.copy(alpha = 0.08f),
+            focusedBorderColor = accent,
+            unfocusedBorderColor = PovColors.Line,
+            cursorColor = accent
+        ),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (multiline) Modifier.height(84.dp) else Modifier)
+    )
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ChoiceChipsRow(
+    label: String,
+    options: List<String>,
+    selected: String,
+    accent: Color,
+    onSelect: (String) -> Unit
+) {
+    Text(label, fontFamily = BodyFont, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PovColors.Lilac)
+    Spacer(Modifier.height(6.dp))
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        options.forEach { opt ->
+            val active = selected == opt
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (active) accent.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.10f))
+                    .border(1.dp, if (active) accent else PovColors.Line, RoundedCornerShape(999.dp))
+                    .clickable { onSelect(if (active) "" else opt) }
+                    .padding(horizontal = 12.dp, vertical = 7.dp)
+            ) {
+                Text(opt, fontFamily = BodyFont, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White)
+            }
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ChipEditor(
+    label: String,
+    items: List<String>,
+    input: String,
+    onInputChange: (String) -> Unit,
+    suggestions: List<String>,
+    accent: Color,
+    onAdd: (String) -> Unit,
+    onRemove: (String) -> Unit
+) {
+    Text(label, fontFamily = BodyFont, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PovColors.Lilac)
+    Spacer(Modifier.height(6.dp))
+
+    if (items.isNotEmpty()) {
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items.forEach { item ->
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(accent.copy(alpha = 0.35f))
+                        .border(1.dp, accent, RoundedCornerShape(999.dp))
+                        .clickable { onRemove(item) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(item, fontFamily = BodyFont, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White)
+                    Text("×", fontFamily = BodyFont, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        OutlinedTextField(
+            value = input,
+            onValueChange = { if (it.length <= 40) onInputChange(it) },
+            singleLine = true,
+            placeholder = { Text("Add item...", fontFamily = BodyFont, color = PovColors.Mute.copy(alpha = 0.65f)) },
+            textStyle = TextStyle(fontFamily = BodyFont, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = Color.White.copy(alpha = 0.08f),
+                unfocusedContainerColor = Color.White.copy(alpha = 0.08f),
+                focusedBorderColor = accent,
+                unfocusedBorderColor = PovColors.Line,
+                cursorColor = accent
+            ),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.weight(1f)
+        )
+        PovPillButton(
+            text = "Add",
+            onClick = {
+                val trimmed = input.trim()
+                if (trimmed.isNotEmpty()) {
+                    onAdd(trimmed)
+                    onInputChange("")
+                }
+            },
+            variant = PovButtonVariant.WHITE,
+            height = 48.dp,
+            fontSize = 14.sp,
+            modifier = Modifier.width(74.dp)
+        )
+    }
+
+    if (suggestions.isNotEmpty()) {
+        Spacer(Modifier.height(10.dp))
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            suggestions.filter { s -> items.none { it.equals(s, true) } }.forEach { sug ->
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .border(1.dp, PovColors.Line, RoundedCornerShape(999.dp))
+                        .clickable { onAdd(sug) }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text("+ $sug", fontFamily = BodyFont, fontSize = 12.sp, color = PovColors.Lilac)
+                }
+            }
+        }
+    }
+}
+
 

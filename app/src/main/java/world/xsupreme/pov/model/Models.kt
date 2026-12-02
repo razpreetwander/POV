@@ -25,21 +25,60 @@ data class ProfileChecklist(
 
 @Serializable
 data class BioDetails(
+    // 1. Basics
+    val displayName: String = "",
     val birthday: String = "",
-    val school: String = "",
-    val passions: String = "",
-    val personalLife: String = "",
-    val redFlags: String = "",
-    val greenFlags: String = "",
+    val gender: String = "",
+    val city: String = "",
+    val bio: String = "",
+    // 2. Passions
+    val passions: List<String> = emptyList(),
+    // 3. Personal life
+    val relationshipStatus: String = "",
+    val hometown: String = "",
+    val languages: String = "",
+    val pets: String = "",
+    val aboutLife: String = "",
+    // 4. TV & Movies
+    val favShows: List<String> = emptyList(),
+    val favMovies: List<String> = emptyList(),
+    // 5-8. Flags, Spots, Standards
+    val redFlags: List<String> = emptyList(),
+    val greenFlags: List<String> = emptyList(),
+    val favoriteSpots: List<String> = emptyList(),
+    val standards: List<String> = emptyList(),
+    // 9. Love Language
     val loveLanguage: String = "",
-    val starSign: String = "",
-    val socialLink: String = ""
+    val loveNote: String = "",
+    // 10. Star Signs
+    val sunSign: String = "",
+    val moonSign: String = "",
+    val risingSign: String = "",
+    // 11. Links
+    val instagram: String = "",
+    val snapchat: String = "",
+    val xHandle: String = "",
+    val youtube: String = "",
+    val tiktok: String = "",
+    val website: String = "",
+    // 12. School History
+    val schools: List<String> = emptyList()
 ) {
-    val filledCount: Int
+    val filledSectionsCount: Int
         get() = listOf(
-            birthday, school, passions, personalLife,
-            redFlags, greenFlags, loveLanguage, starSign, socialLink
-        ).count { it.isNotBlank() }
+            displayName.isNotBlank() || birthday.isNotBlank() || gender.isNotBlank() || city.isNotBlank() || bio.isNotBlank(),
+            passions.isNotEmpty(),
+            relationshipStatus.isNotBlank() || hometown.isNotBlank() || languages.isNotBlank() || pets.isNotBlank() || aboutLife.isNotBlank(),
+            favShows.isNotEmpty() || favMovies.isNotEmpty(),
+            redFlags.isNotEmpty(),
+            greenFlags.isNotEmpty(),
+            favoriteSpots.isNotEmpty(),
+            standards.isNotEmpty(),
+            loveLanguage.isNotBlank() || loveNote.isNotBlank(),
+            sunSign.isNotBlank() || moonSign.isNotBlank() || risingSign.isNotBlank(),
+            instagram.isNotBlank() || snapchat.isNotBlank() || xHandle.isNotBlank() || youtube.isNotBlank() || tiktok.isNotBlank() || website.isNotBlank(),
+            schools.isNotEmpty()
+        ).count { it }
 }
 
 @Serializable
@@ -85,22 +124,6 @@ enum class ShareTarget(val label: String, val badge: String) {
     WHATSAPP("WhatsApp", "WA")
 }
 
-enum class ProfileCategoryKey(
-    val title: String,
-    val promptHint: String,
-    val accentHex: Long,
-    val suggestions: List<String>
-) {
-    PASSIONS("passions", "e.g. music, gaming, photography", 0xFFE09F00, listOf("Music", "Gaming", "Photography", "Travel", "Coding", "Gym")),
-    PERSONAL_LIFE("personal life", "e.g. night owl, single, dog lover", 0xFFF97316, listOf("Night owl", "Coffee addict", "Introvert", "Extrovert", "Foodie")),
-    TV_MOVIES("tv & movies", "e.g. Spider-Man, Stranger Things", 0xFFEF4444, listOf("Spider-Man", "Anime", "Sci-Fi", "Comedy", "Thriller")),
-    RED_FLAGS("red flags", "e.g. overthinking, late replies", 0xFFB91C1C, listOf("Overthinking", "Late replies", "Sarcastic", "Stubborn", "Bad texter")),
-    GREEN_FLAGS("green flags", "e.g. loyal, good listener", 0xFF16A34A, listOf("Loyal", "Good listener", "Honest", "Funny", "Supportive")),
-    FAVORITE_SPOTS("favorite spots", "e.g. late night drives, cafe", 0xFF0D9488, listOf("Late night drives", "Coffee shop", "Rooftop", "Beach", "Gym")),
-    LOVE_LANGUAGE("love language", "e.g. quality time, words", 0xFFEC4899, listOf("Quality time", "Words of affirmation", "Physical touch", "Acts of service", "Gifts")),
-    LINKS("links", "e.g. ig: @username, snap: @user", 0xFF2563EB, listOf("Instagram", "Snapchat", "YouTube", "Spotify"))
-}
-
 sealed interface AppScreen {
     data object Splash : AppScreen
     data object HandleOnboarding : AppScreen
@@ -120,10 +143,34 @@ val PromptSuggestions = listOf(
     "roast me brutally"
 )
 
-val SampleDemoMessages = listOf(
-    "Tere sath sab thik hai na?",
-    "Tumhari smile bahut achi hai, ye bolna tha.",
-    "Next video kab aa rahi hai?",
-    "i secretly admire your style so much",
-    "drop your lockscreen wallpaper"
-)
+fun sunSignFromBirthday(raw: String): String? {
+    val parts = raw.trim().split("-", "/", " ").mapNotNull { it.toIntOrNull() }
+    if (parts.size < 2) return null
+    val month: Int
+    val day: Int
+    if (parts[0] > 31 && parts.size >= 3) {
+        month = parts[1]
+        day = parts[2]
+    } else if (parts.size >= 3 && parts[2] > 31) {
+        day = parts[0]
+        month = parts[1]
+    } else {
+        month = parts[0]
+        day = parts[1]
+    }
+    if (month !in 1..12 || day !in 1..31) return null
+    return when {
+        (month == 3 && day >= 21) || (month == 4 && day <= 19) -> "Aries"
+        (month == 4 && day >= 20) || (month == 5 && day <= 20) -> "Taurus"
+        (month == 5 && day >= 21) || (month == 6 && day <= 20) -> "Gemini"
+        (month == 6 && day >= 21) || (month == 7 && day <= 22) -> "Cancer"
+        (month == 7 && day >= 23) || (month == 8 && day <= 22) -> "Leo"
+        (month == 8 && day >= 23) || (month == 9 && day <= 22) -> "Virgo"
+        (month == 9 && day >= 23) || (month == 10 && day <= 22) -> "Libra"
+        (month == 10 && day >= 23) || (month == 11 && day <= 21) -> "Scorpio"
+        (month == 11 && day >= 22) || (month == 12 && day <= 21) -> "Sagittarius"
+        (month == 12 && day >= 22) || (month == 1 && day <= 19) -> "Capricorn"
+        (month == 1 && day >= 20) || (month == 2 && day <= 18) -> "Aquarius"
+        else -> "Pisces"
+    }
+}

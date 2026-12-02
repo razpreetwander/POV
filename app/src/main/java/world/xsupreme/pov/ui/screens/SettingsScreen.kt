@@ -1,6 +1,13 @@
 package world.xsupreme.pov.ui.screens
 
-import androidx.compose.foundation.background
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,18 +26,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import world.xsupreme.pov.model.AppSettings
 import world.xsupreme.pov.theme.BodyFont
 import world.xsupreme.pov.theme.PixelFont
@@ -42,17 +48,64 @@ import world.xsupreme.pov.ui.components.glassPanel
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
+    username: String,
     blockedCount: Int,
+    cachedMessagesCount: Int,
     onBack: () -> Unit,
-    onToggleNewAlerts: () -> Unit,
-    onToggleProductUpdates: () -> Unit,
+    onSetNewAlerts: (Boolean) -> Unit,
     onOpenBlockedSenders: () -> Unit,
     onToggleOffensiveFilter: () -> Unit,
-    onSendTestMessage: () -> Unit,
+    onCopyLink: () -> Unit,
+    onClearCache: () -> Unit,
     onOpenLegal: () -> Unit,
     onLogout: () -> Unit,
     onDeleteAccount: () -> Unit
 ) {
+    val context = LocalContext.current
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        onSetNewAlerts(granted)
+    }
+
+    val openAppNotificationSettings: () -> Unit = {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            }
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", context.packageName, null)
+            }
+        }
+        runCatching { context.startActivity(intent) }
+    }
+
+    val openAppInfoSettings: () -> Unit = {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", context.packageName, null)
+        }
+        runCatching { context.startActivity(intent) }
+    }
+
+    val handleToggleAlerts: () -> Unit = {
+        val target = !settings.newMessageAlerts
+        if (target && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                onSetNewAlerts(true)
+            } else {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        } else {
+            onSetNewAlerts(target)
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -86,21 +139,26 @@ fun SettingsScreen(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(bottom = 32.dp)
+                .padding(bottom = 28.dp)
         ) {
-            SectionTitle("Notifications")
+            SectionTitle("Notifications & Device")
             SettingToggleRow(
                 title = "New message alerts",
                 checked = settings.newMessageAlerts,
-                onClick = onToggleNewAlerts
+                onClick = handleToggleAlerts
             )
-            SettingToggleRow(
-                title = "Product updates",
-                checked = settings.productUpdates,
-                onClick = onToggleProductUpdates
+            SettingActionRow(
+                title = "Android notification settings",
+                subtitle = "Manage sound, vibration & lock screen alerts",
+                onClick = openAppNotificationSettings
+            )
+            SettingActionRow(
+                title = "Android app info",
+                subtitle = "Permissions, storage & default links",
+                onClick = openAppInfoSettings
             )
 
-            SectionTitle("Safety")
+            SectionTitle("Safety & Privacy")
             SettingValueRow(
                 title = "Blocked senders",
                 value = blockedCount.toString(),
@@ -112,10 +170,16 @@ fun SettingsScreen(
                 onClick = onToggleOffensiveFilter
             )
 
-            SectionTitle("Account")
-            SettingActionRow(
-                title = "Send a test message",
-                onClick = onSendTestMessage
+            SectionTitle("Account & Data")
+            SettingValueRow(
+                title = "Copy my POV link",
+                value = "@$username",
+                onClick = onCopyLink
+            )
+            SettingValueRow(
+                title = "Clear message cache",
+                value = "$cachedMessagesCount cached",
+                onClick = onClearCache
             )
             SettingActionRow(
                 title = "Privacy policy",
@@ -135,6 +199,20 @@ fun SettingsScreen(
                 titleColor = PovColors.HotSoft,
                 onClick = onDeleteAccount
             )
+
+            Spacer(Modifier.height(22.dp))
+            Text(
+                text = "POV VERSION 1.0.0.0",
+                fontFamily = PixelFont,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                letterSpacing = 1.4.sp,
+                color = Color.White.copy(alpha = 0.34f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
+            )
         }
     }
 }
@@ -145,7 +223,7 @@ private fun SectionTitle(title: String) {
         text = title,
         fontFamily = PixelFont,
         fontWeight = FontWeight.Bold,
-        fontSize = 20.sp,
+        fontSize = 19.sp,
         color = Color.White,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 10.dp)
     )
@@ -205,7 +283,7 @@ private fun SettingValueRow(
             text = value,
             fontFamily = BodyFont,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 15.sp,
+            fontSize = 14.sp,
             color = PovColors.Mute
         )
     }
@@ -214,10 +292,11 @@ private fun SettingValueRow(
 @Composable
 private fun SettingActionRow(
     title: String,
+    subtitle: String? = null,
     titleColor: Color = Color.White,
     onClick: () -> Unit
 ) {
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -232,5 +311,14 @@ private fun SettingActionRow(
             fontSize = 15.sp,
             color = titleColor
         )
+        if (!subtitle.isNullOrBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                fontFamily = BodyFont,
+                fontSize = 12.sp,
+                color = PovColors.Mute
+            )
+        }
     }
 }

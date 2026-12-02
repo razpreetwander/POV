@@ -20,10 +20,10 @@ import world.xsupreme.pov.data.SupabaseClient
 import world.xsupreme.pov.data.toIsoString
 import world.xsupreme.pov.model.AppScreen
 import world.xsupreme.pov.model.AppSettings
+import world.xsupreme.pov.model.BioDetails
 import world.xsupreme.pov.model.MainTab
 import world.xsupreme.pov.model.PovMessage
 import world.xsupreme.pov.model.PromptSuggestions
-import world.xsupreme.pov.model.SampleDemoMessages
 import world.xsupreme.pov.model.ShareTarget
 import world.xsupreme.pov.model.UserProfile
 import world.xsupreme.pov.theme.AllCardStyles
@@ -582,36 +582,13 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(editingBioField = null) }
     }
 
-    fun getBioFieldValue(field: BioSectionField): String {
-        val b = _uiState.value.profile.bioDetails
-        return when (field) {
-            BioSectionField.BIRTHDAY -> b.birthday
-            BioSectionField.SCHOOL -> b.school
-            BioSectionField.PASSIONS -> b.passions
-            BioSectionField.PERSONAL_LIFE -> b.personalLife
-            BioSectionField.RED_FLAGS -> b.redFlags
-            BioSectionField.GREEN_FLAGS -> b.greenFlags
-            BioSectionField.LOVE_LANGUAGE -> b.loveLanguage
-            BioSectionField.STAR_SIGN -> b.starSign
-            BioSectionField.SOCIAL_LINK -> b.socialLink
-        }
-    }
-
-    fun saveBioSection(field: BioSectionField, value: String) {
+    fun saveBioDetails(updatedBio: BioDetails) {
         val current = _uiState.value.profile
-        val b = current.bioDetails
-        val nextBio = when (field) {
-            BioSectionField.BIRTHDAY -> b.copy(birthday = value)
-            BioSectionField.SCHOOL -> b.copy(school = value)
-            BioSectionField.PASSIONS -> b.copy(passions = value)
-            BioSectionField.PERSONAL_LIFE -> b.copy(personalLife = value)
-            BioSectionField.RED_FLAGS -> b.copy(redFlags = value)
-            BioSectionField.GREEN_FLAGS -> b.copy(greenFlags = value)
-            BioSectionField.LOVE_LANGUAGE -> b.copy(loveLanguage = value)
-            BioSectionField.STAR_SIGN -> b.copy(starSign = value)
-            BioSectionField.SOCIAL_LINK -> b.copy(socialLink = value)
-        }
-        val nextProfile = current.copy(bioDetails = nextBio)
+        val nextName = updatedBio.displayName.trim().ifBlank { current.displayName }
+        val nextProfile = current.copy(
+            displayName = nextName,
+            bioDetails = updatedBio.copy(displayName = nextName)
+        )
         storage.saveProfile(nextProfile)
         _uiState.update {
             it.copy(
@@ -619,7 +596,7 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
                 editingBioField = null
             )
         }
-        showToast("${field.title} updated")
+        showToast("Profile updated")
     }
 
     private fun markChecklist(
@@ -670,22 +647,13 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
         showToast("Confessions card ready!")
     }
 
-    // --- Settings & PRO Actions ---
+    // --- Settings Actions ---
 
-    fun toggleNewMessageAlerts() {
-        val next = _uiState.value.settings.copy(
-            newMessageAlerts = !_uiState.value.settings.newMessageAlerts
-        )
+    fun setNewMessageAlertsEnabled(enabled: Boolean) {
+        val next = _uiState.value.settings.copy(newMessageAlerts = enabled)
         storage.saveSettings(next)
         _uiState.update { it.copy(settings = next) }
-    }
-
-    fun toggleProductUpdates() {
-        val next = _uiState.value.settings.copy(
-            productUpdates = !_uiState.value.settings.productUpdates
-        )
-        storage.saveSettings(next)
-        _uiState.update { it.copy(settings = next) }
+        showToast(if (enabled) "Message alerts enabled" else "Message alerts muted")
     }
 
     fun toggleOffensiveFilter() {
@@ -696,26 +664,27 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(settings = next) }
     }
 
-    fun sendTestMessage() {
-        val demo = PovMessage(
-            id = "demo_${UUID.randomUUID()}",
-            recipientId = _uiState.value.profile.username,
-            promptText = _uiState.value.profile.customPrompt,
-            content = SampleDemoMessages.random(),
-            createdAt = toIsoString(),
-            isRead = false,
-            senderIpHash = "demo_sender_${System.currentTimeMillis()}"
-        )
-        val updated = listOf(demo) + _uiState.value.messages
-        storage.saveMessages(updated)
+    fun requestClearMessageCache() {
+        if (_uiState.value.messages.isEmpty()) {
+            showToast("Message cache is already empty")
+            return
+        }
         _uiState.update {
             it.copy(
-                messages = updated,
-                screen = AppScreen.Main,
-                activeTab = MainTab.PLAY
+                confirmDialog = ConfirmDialogState(
+                    title = "Clear message cache",
+                    message = "Remove locally cached messages from this device? Pull to refresh inbox anytime to reload.",
+                    isDestructive = true,
+                    onConfirm = {
+                        storage.saveMessages(emptyList())
+                        _uiState.update { state ->
+                            state.copy(messages = emptyList(), confirmDialog = null)
+                        }
+                        showToast("Message cache cleared")
+                    }
+                )
             )
         }
-        showToast("Test message received")
     }
 
     fun openBlockedSheet() {

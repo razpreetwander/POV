@@ -180,6 +180,8 @@ class MainActivity : ComponentActivity() {
 
                             AppScreen.Profile -> ProfileScreen(
                                 profile = state.profile,
+                                repliedCount = state.repliedCount,
+                                unreadCount = state.unreadCount,
                                 onBack = vm::backToMain,
                                 onOpenActivity = vm::openActivity,
                                 onShareProfile = vm::shareStoryCard,
@@ -210,13 +212,15 @@ class MainActivity : ComponentActivity() {
 
                             AppScreen.Settings -> SettingsScreen(
                                 settings = state.settings,
+                                username = state.profile.username,
                                 blockedCount = state.blockedSenders.size,
+                                cachedMessagesCount = state.messages.size,
                                 onBack = vm::backToMain,
-                                onToggleNewAlerts = vm::toggleNewMessageAlerts,
-                                onToggleProductUpdates = vm::toggleProductUpdates,
+                                onSetNewAlerts = vm::setNewMessageAlertsEnabled,
                                 onOpenBlockedSenders = vm::openBlockedSheet,
                                 onToggleOffensiveFilter = vm::toggleOffensiveFilter,
-                                onSendTestMessage = vm::sendTestMessage,
+                                onCopyLink = vm::copyShareLink,
+                                onClearCache = vm::requestClearMessageCache,
                                 onOpenLegal = { vm.openExternalLegal() },
                                 onLogout = vm::requestLogout,
                                 onDeleteAccount = vm::requestDeleteAccount
@@ -243,9 +247,9 @@ class MainActivity : ComponentActivity() {
 
                     BioSectionEditSheet(
                         field = state.editingBioField,
-                        initialValue = state.editingBioField?.let(vm::getBioFieldValue).orEmpty(),
+                        bioDetails = state.profile.bioDetails,
                         onDismiss = vm::closeBioEditor,
-                        onSave = vm::saveBioSection
+                        onSave = vm::saveBioDetails
                     )
 
                     BlockedSendersSheet(
