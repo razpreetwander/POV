@@ -1,4 +1,4 @@
-name: Build Native Kotlin Android APK
+name: Build Native Kotlin Android APK & AAB
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-apk:
-    name: Build POV Android APK (Kotlin + Jetpack Compose)
+    name: Build POV Android APK & AAB (Kotlin + Jetpack Compose)
     runs-on: ubuntu-latest
 
     steps:
@@ -25,27 +25,42 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build Release & Debug APKs
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      - name: Generate Release Keystore
         run: |
-          gradle assembleRelease --no-daemon
+          keytool -genkeypair -v \
+            -keystore app/pov-release.jks \
+            -alias pov_release \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass povrelease2026 \
+            -keypass povrelease2026 \
+            -dname "CN=POV, OU=Mobile, O=POV, L=Delhi, ST=DL, C=IN"
 
-      - name: Package APK Output
+      - name: Build Signed Release APK & AAB
+        run: |
+          gradle assembleRelease bundleRelease --no-daemon
+
+      - name: Package APK, AAB & Keystore
         run: |
           mkdir -p build-output
-          if [ -f "app/build/outputs/apk/release/app-release.apk" ]; then
-            cp app/build/outputs/apk/release/app-release.apk build-output/POV-v2.0.0.apk
-          elif [ -f "app/build/outputs/apk/debug/app-debug.apk" ]; then
-            cp app/build/outputs/apk/debug/app-debug.apk build-output/POV-v2.0.0.apk
-          fi
-          ls -lh build-output/POV-v2.0.0.apk
+          cp app/build/outputs/apk/release/app-release.apk build-output/POV-v2.0.0.apk
+          cp app/build/outputs/bundle/release/app-release.aab build-output/POV-v2.0.0.aab
+          cp app/pov-release.jks build-output/pov-release.jks
+          cat << 'EOF' > build-output/keystore-info.txt
+          Keystore file: pov-release.jks
+          Alias: pov_release
+          Store password: povrelease2026
+          Key password: povrelease2026
+          EOF
+          ls -lh build-output/
 
-      - name: Upload APK Artifact
+      - name: Upload Release Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: POV-Kotlin-APK
-          path: build-output/POV-v2.0.0.apk
+          name: POV-Release-Bundle
+          path: |
+            build-output/POV-v2.0.0.apk
+            build-output/POV-v2.0.0.aab
+            build-output/pov-release.jks
+            build-output/keystore-info.txt
           if-no-files-found: error
           retention-days: 30

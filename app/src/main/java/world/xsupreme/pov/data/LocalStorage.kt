@@ -38,11 +38,24 @@ class LocalStorage(private val context: Context) {
     }
 
     fun saveProfile(profile: UserProfile) {
-        prefs.edit { putString(KEY_PROFILE, json.encodeToString(profile)) }
+        val encoded = json.encodeToString(profile)
+        prefs.edit {
+            putString(KEY_PROFILE, encoded)
+            val clean = profile.username.lowercase().trim()
+            if (clean.isNotBlank()) {
+                putString("pov_acct_$clean", encoded)
+            }
+        }
     }
 
     fun getProfile(): UserProfile? {
         val raw = prefs.getString(KEY_PROFILE, null) ?: return null
+        return runCatching { json.decodeFromString<UserProfile>(raw) }.getOrNull()
+    }
+
+    fun getAccountBackup(username: String): UserProfile? {
+        val clean = username.lowercase().trim()
+        val raw = prefs.getString("pov_acct_$clean", null) ?: return null
         return runCatching { json.decodeFromString<UserProfile>(raw) }.getOrNull()
     }
 

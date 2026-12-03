@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import world.xsupreme.pov.data.DailyNudgeWorker
 import world.xsupreme.pov.data.EngagementWorker
 import world.xsupreme.pov.data.InboxPollWorker
 import world.xsupreme.pov.data.LocalStorage
@@ -191,13 +192,10 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectTab(tab: MainTab) {
         if (tab == MainTab.INBOX) {
-            val marked = _uiState.value.messages.map { it.copy(isRead = true) }
-            storage.saveMessages(marked)
             _uiState.update {
                 it.copy(
                     activeTab = tab,
-                    previousTab = tab,
-                    messages = marked
+                    previousTab = tab
                 )
             }
             refreshInbox()
@@ -400,24 +398,36 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
         val computedHash = hashPin(username, pin)
 
         if (existingMode) {
-            val savedDeviceHash = storage.getPinHash(username)
+            val backup = storage.getAccountBackup(username)
+            val savedDeviceHash = storage.getPinHash(username) ?: backup?.pinHash
             if (!savedDeviceHash.isNullOrBlank() && savedDeviceHash != computedHash) {
                 _uiState.update { it.copy(usernameError = "Wrong PIN for @$username") }
                 return
             }
             viewModelScope.launch {
                 _uiState.update { it.copy(isCheckingUsername = true, usernameError = null) }
-                val session = supabase.ensureAnonymousSession()
+                val refreshed = backup?.supabaseRefreshToken?.takeIf { it.isNotBlank() }?.let {
+                    supabase.refreshSession(it)
+                }
+                val session = refreshed ?: if (backup == null || backup.supabaseUserId.isBlank()) {
+                    supabase.ensureAnonymousSession()
+                } else null
+
+                if (session == null && backup?.supabaseAccessToken?.isNotBlank() == true) {
+                    supabase.setAuthToken(backup.supabaseAccessToken)
+                }
+
                 storage.savePinHash(username, computedHash)
-                val restoredProfile = UserProfile(
+                val restoredProfile = (backup ?: UserProfile(id = username, username = username)).copy(
                     id = username,
-                    supabaseUserId = session?.userId.orEmpty(),
-                    supabaseAccessToken = session?.accessToken.orEmpty(),
-                    supabaseRefreshToken = session?.refreshToken.orEmpty(),
                     username = username,
-                    pinHash = computedHash
+                    pinHash = computedHash,
+                    supabaseUserId = session?.userId ?: backup?.supabaseUserId.orEmpty(),
+                    supabaseAccessToken = session?.accessToken ?: backup?.supabaseAccessToken.orEmpty(),
+                    supabaseRefreshToken = session?.refreshToken ?: backup?.supabaseRefreshToken.orEmpty()
                 )
                 storage.saveProfile(restoredProfile)
+                supabase.saveProfile(restoredProfile)
                 _uiState.update {
                     it.copy(
                         isCheckingUsername = false,
@@ -644,6 +654,7 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
     private fun syncInboxAndRealtime(username: String, supabaseUserId: String = "") {
         val ctx = getApplication<Application>().applicationContext
         InboxPollWorker.schedule(ctx)
+        DailyNudgeWorker.schedule(ctx)
         refreshInbox()
         realtimeUnsubscribe?.invoke()
         val recipientKey = supabaseUserId.ifBlank { username }
@@ -1070,6 +1081,7 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
         val ctx = getApplication<Application>().applicationContext
         EngagementWorker.cancelAll(ctx)
         InboxPollWorker.cancel(ctx)
+        DailyNudgeWorker.cancel(ctx)
         supabase.setAuthToken(null)
         storage.clearSessionOnly()
         _uiState.value = PovUiState(
@@ -1089,6 +1101,7 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
         val ctx = getApplication<Application>().applicationContext
         EngagementWorker.cancelAll(ctx)
         InboxPollWorker.cancel(ctx)
+        DailyNudgeWorker.cancel(ctx)
         viewModelScope.launch {
             supabase.deleteProfile(currentProfile.username, currentProfile.supabaseUserId)
             supabase.setAuthToken(null)

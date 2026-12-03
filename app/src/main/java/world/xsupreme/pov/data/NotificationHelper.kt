@@ -45,6 +45,11 @@ object NotificationHelper {
     }
 
     fun showNewMessageNotification(context: Context, customBody: String? = null) {
+        val (title, defaultBody) = NotificationPrompts.random()
+        showCustomNotification(context, title, customBody ?: defaultBody)
+    }
+
+    fun showCustomNotification(context: Context, title: String, body: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
                 context,
@@ -55,7 +60,6 @@ object NotificationHelper {
 
         ensureChannel(context)
 
-        val (title, defaultBody) = NotificationPrompts.random()
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("open_tab", "inbox")
@@ -70,7 +74,7 @@ object NotificationHelper {
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
-            .setContentText(customBody ?: defaultBody)
+            .setContentText(body)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)

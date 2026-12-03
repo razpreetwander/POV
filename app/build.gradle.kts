@@ -29,6 +29,18 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            val ks = file("pov-release.jks")
+            if (ks.exists()) {
+                storeFile = ks
+                storePassword = System.getenv("POV_STORE_PASS") ?: "povrelease2026"
+                keyAlias = System.getenv("POV_KEY_ALIAS") ?: "pov_release"
+                keyPassword = System.getenv("POV_KEY_PASS") ?: "povrelease2026"
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -37,7 +49,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (file("pov-release.jks").exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
         debug {
             isMinifyEnabled = false
