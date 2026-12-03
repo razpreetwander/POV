@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,6 +54,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -303,10 +306,25 @@ fun MessageDetailSheet(
                     .clip(RoundedCornerShape(26.dp))
                     .border(1.5.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(26.dp))
             ) {
-                CardArtRenderer.ComposeCardArt(
-                    cardStyle = activeStyle,
-                    modifier = Modifier.matchParentSize()
-                )
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    drawIntoCanvas { canvas ->
+                        val nc = canvas.nativeCanvas
+                        CardArtRenderer.drawCardBackground(
+                            canvas = nc,
+                            width = size.width,
+                            height = size.height,
+                            cardStyle = activeStyle,
+                            drawSheen = true
+                        )
+                        CardArtRenderer.drawSticker(
+                            canvas = nc,
+                            width = size.width,
+                            height = size.height,
+                            cardStyle = activeStyle,
+                            sizePx = 42.dp.toPx()
+                        )
+                    }
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -397,11 +415,17 @@ fun MessageDetailSheet(
                             .clickable { styleIdx = idx },
                         contentAlignment = Alignment.Center
                     ) {
-                        CardArtRenderer.ComposeCardArt(
-                            cardStyle = style,
-                            modifier = Modifier.matchParentSize(),
-                            showSticker = false
-                        )
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            drawIntoCanvas { canvas ->
+                                CardArtRenderer.drawCardBackground(
+                                    canvas = canvas.nativeCanvas,
+                                    width = size.width,
+                                    height = size.height,
+                                    cardStyle = style,
+                                    drawSheen = false
+                                )
+                            }
+                        }
                         Text(
                             text = "Aa",
                             fontFamily = style.fontKind.composeFont,
