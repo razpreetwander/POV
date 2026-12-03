@@ -62,6 +62,13 @@ class MainActivity : ComponentActivity() {
                 val state by vm.uiState.collectAsState()
                 val activeStyle = AllCardStyles[state.profile.themeIndex.coerceIn(0, AllCardStyles.lastIndex)]
 
+                androidx.compose.runtime.LaunchedEffect(state.screen) {
+                    if (state.screen is AppScreen.Main && intent?.getStringExtra("open_tab") == "inbox") {
+                        intent?.removeExtra("open_tab")
+                        vm.selectTab(MainTab.INBOX)
+                    }
+                }
+
                 // Handle Android system back button gracefully
                 BackHandler(
                     enabled = state.pendingCropBitmap != null ||
@@ -257,6 +264,7 @@ class MainActivity : ComponentActivity() {
 
                     BioSectionEditSheet(
                         field = state.editingBioField,
+                        currentUsername = state.profile.username,
                         bioDetails = state.profile.bioDetails,
                         onDismiss = vm::closeBioEditor,
                         onSave = vm::saveBioDetails

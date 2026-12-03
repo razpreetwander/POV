@@ -833,11 +833,13 @@ private fun ProPerkRow(emoji: String, title: String, subtitle: String) {
 @Composable
 fun BioSectionEditSheet(
     field: BioSectionField?,
+    currentUsername: String,
     bioDetails: world.xsupreme.pov.model.BioDetails,
     onDismiss: () -> Unit,
-    onSave: (world.xsupreme.pov.model.BioDetails) -> Unit
+    onSave: (world.xsupreme.pov.model.BioDetails, String) -> Unit
 ) {
     var draft by remember(field, bioDetails) { mutableStateOf(bioDetails) }
+    var draftUsername by remember(field, currentUsername) { mutableStateOf(currentUsername) }
     var chipInput by remember(field) { mutableStateOf("") }
     var chipInput2 by remember(field) { mutableStateOf("") }
 
@@ -860,6 +862,14 @@ fun BioSectionEditSheet(
 
             when (field) {
                 BioSectionField.BASICS -> {
+                    SheetInput(
+                        "Username (@handle)",
+                        draftUsername,
+                        { draftUsername = it.lowercase().filter { c -> c in 'a'..'z' || c in '0'..'9' || c == '_' || c == '.' }.take(20) },
+                        "yourhandle",
+                        field.accent
+                    )
+                    Spacer(Modifier.height(10.dp))
                     SheetInput("Display name", draft.displayName, { draft = draft.copy(displayName = it.take(30)) }, "Your name", field.accent)
                     Spacer(Modifier.height(10.dp))
                     SheetInput("Birthday (YYYY-MM-DD)", draft.birthday, { draft = draft.copy(birthday = it.take(16)) }, "e.g. 2006-12-01", field.accent)
@@ -1056,7 +1066,7 @@ fun BioSectionEditSheet(
                     items = draft.schools,
                     input = chipInput,
                     onInputChange = { chipInput = it },
-                    suggestions = emptyList(),
+                    suggestions = listOf("High School", "College", "University", "Delhi Public School"),
                     accent = field.accent,
                     onAdd = { item ->
                         if (draft.schools.size < 5 && draft.schools.none { it.equals(item, true) }) {
@@ -1081,7 +1091,26 @@ fun BioSectionEditSheet(
                 )
                 PovPillButton(
                     text = "Save",
-                    onClick = { onSave(draft) },
+                    onClick = {
+                        val pending = chipInput.trim()
+                        val pending2 = chipInput2.trim()
+                        val finalized = when (field) {
+                            BioSectionField.PASSIONS -> if (pending.isNotBlank() && draft.passions.size < 10 && draft.passions.none { it.equals(pending, true) }) draft.copy(passions = draft.passions + pending) else draft
+                            BioSectionField.RED_FLAGS -> if (pending.isNotBlank() && draft.redFlags.size < 5 && draft.redFlags.none { it.equals(pending, true) }) draft.copy(redFlags = draft.redFlags + pending) else draft
+                            BioSectionField.GREEN_FLAGS -> if (pending.isNotBlank() && draft.greenFlags.size < 5 && draft.greenFlags.none { it.equals(pending, true) }) draft.copy(greenFlags = draft.greenFlags + pending) else draft
+                            BioSectionField.FAVORITE_SPOTS -> if (pending.isNotBlank() && draft.favoriteSpots.size < 8 && draft.favoriteSpots.none { it.equals(pending, true) }) draft.copy(favoriteSpots = draft.favoriteSpots + pending) else draft
+                            BioSectionField.STANDARDS -> if (pending.isNotBlank() && draft.standards.size < 8 && draft.standards.none { it.equals(pending, true) }) draft.copy(standards = draft.standards + pending) else draft
+                            BioSectionField.SCHOOLS -> if (pending.isNotBlank() && draft.schools.size < 5 && draft.schools.none { it.equals(pending, true) }) draft.copy(schools = draft.schools + pending) else draft
+                            BioSectionField.TV_MOVIES -> {
+                                var next = draft
+                                if (pending.isNotBlank() && next.favShows.size < 8 && next.favShows.none { it.equals(pending, true) }) next = next.copy(favShows = next.favShows + pending)
+                                if (pending2.isNotBlank() && next.favMovies.size < 8 && next.favMovies.none { it.equals(pending2, true) }) next = next.copy(favMovies = next.favMovies + pending2)
+                                next
+                            }
+                            else -> draft
+                        }
+                        onSave(finalized, draftUsername)
+                    },
                     variant = PovButtonVariant.WHITE,
                     height = 50.dp,
                     modifier = Modifier.weight(1f)

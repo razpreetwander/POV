@@ -13,7 +13,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import world.xsupreme.pov.data.EngagementWorker
 import world.xsupreme.pov.data.LocalStorage
+import world.xsupreme.pov.data.NotificationHelper
 import world.xsupreme.pov.data.OffensiveFilter
 import world.xsupreme.pov.data.ShareUtils
 import world.xsupreme.pov.data.SupabaseClient
@@ -564,6 +566,7 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (!isFromProfile) {
             syncInboxAndRealtime(finalUsername, supabaseUid)
+            EngagementWorker.scheduleAfterCreateOrShare(getApplication<Application>().applicationContext)
         }
     }
 
@@ -628,6 +631,7 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
                 promptText = state.profile.customPrompt
             )
             markChecklist(linkShared = true)
+            EngagementWorker.scheduleAfterCreateOrShare(ctx)
             _uiState.update { it.copy(isSharingCard = false) }
         }
     }
@@ -635,18 +639,20 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
     // --- Inbox & Message Detail Actions ---
 
     private fun syncInboxAndRealtime(username: String, supabaseUserId: String = "") {
+        val ctx = getApplication<Application>().applicationContext
         refreshInbox()
         realtimeUnsubscribe?.invoke()
         val recipientKey = supabaseUserId.ifBlank { username }
         realtimeUnsubscribe = supabase.subscribeToMessages(recipientKey, viewModelScope) { incoming ->
             viewModelScope.launch {
-                val current = _uiState.value.messages
+                val current = storage.getMessages()
                 if (current.none { it.id == incoming.id }) {
                     val updated = listOf(incoming) + current
                     storage.saveMessages(updated)
                     _uiState.update { it.copy(messages = updated) }
                     if (_uiState.value.settings.newMessageAlerts) {
                         showToast("New anonymous message!")
+                        NotificationHelper.showNewMessageNotification(ctx)
                     }
                 }
                 supabase.deleteDeliveredMessages(listOf(incoming.id))
@@ -655,15 +661,18 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshInbox() {
+        val ctx = getApplication<Application>().applicationContext
         val profile = _uiState.value.profile
         val username = profile.username
         if ((username.isBlank() && profile.supabaseUserId.isBlank()) || !supabase.isConfigured()) return
 
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshingInbox = true) }
+            val storedLocal = storage.getMessages()
             val remote = supabase.fetchMessages(username, profile.supabaseUserId)
             if (remote.isNotEmpty()) {
-                val localById = _uiState.value.messages.associateBy { it.id }
+                val localById = storedLocal.associateBy { it.id }
+                val newRemoteCount = remote.count { it.id !in localById }
                 val remoteMerged = remote.map { msg ->
                     val existing = localById[msg.id]
                     if (existing != null) {
@@ -674,12 +683,17 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
                     } else msg
                 }
                 val remoteIds = remoteMerged.map { it.id }.toSet()
-                val localOnly = _uiState.value.messages.filterNot { it.id in remoteIds }
+                val localOnly = storedLocal.filterNot { it.id in remoteIds }
                 val merged = (remoteMerged + localOnly).sortedByDescending { it.createdAt }
                 storage.saveMessages(merged)
                 _uiState.update { it.copy(messages = merged) }
                 // Delete delivered messages from server once saved on device
                 supabase.deleteDeliveredMessages(remote.map { it.id })
+                if (newRemoteCount > 0 && _uiState.value.settings.newMessageAlerts) {
+                    NotificationHelper.showNewMessageNotification(ctx)
+                }
+            } else if (storedLocal.size != _uiState.value.messages.size) {
+                _uiState.update { it.copy(messages = storedLocal) }
             }
             _uiState.update { it.copy(isRefreshingInbox = false) }
         }
@@ -828,17 +842,58 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(editingBioField = null) }
     }
 
-    fun saveBioDetails(updatedBio: BioDetails) {
+    fun saveBioDetails(updatedBio: BioDetails, newUsername: String = _uiState.value.profile.username) {
         val current = _uiState.value.profile
-        val nextProfile = current.copy(bioDetails = updatedBio)
-        storage.saveProfile(nextProfile)
-        _uiState.update {
-            it.copy(
-                profile = nextProfile,
-                editingBioField = null
-            )
+        val cleanNew = newUsername.lowercase().trim().filter { it in 'a'..'z' || it in '0'..'9' || it == '_' || it == '.' }.take(20)
+
+        if (cleanNew.isBlank() || cleanNew == current.username) {
+            val nextProfile = current.copy(bioDetails = updatedBio)
+            storage.saveProfile(nextProfile)
+            _uiState.update {
+                it.copy(
+                    profile = nextProfile,
+                    editingBioField = null
+                )
+            }
+            viewModelScope.launch { supabase.saveProfile(nextProfile) }
+            showToast("Profile updated")
+            return
         }
-        showToast("Profile updated")
+
+        if (cleanNew.length < 3) {
+            showToast("Username must be at least 3 characters")
+            return
+        }
+
+        viewModelScope.launch {
+            when (supabase.checkUsernameAvailability(cleanNew)) {
+                UsernameCheckStatus.AVAILABLE -> {
+                    val existingPinHash = storage.getPinHash(current.username) ?: current.pinHash
+                    if (existingPinHash.isNotBlank()) {
+                        storage.savePinHash(cleanNew, existingPinHash)
+                    }
+                    val nextProfile = current.copy(
+                        id = cleanNew,
+                        username = cleanNew,
+                        pinHash = existingPinHash,
+                        bioDetails = updatedBio
+                    )
+                    storage.saveProfile(nextProfile)
+                    supabase.saveProfile(nextProfile)
+                    _uiState.update {
+                        it.copy(
+                            profile = nextProfile,
+                            editingBioField = null
+                        )
+                    }
+                    syncInboxAndRealtime(cleanNew, nextProfile.supabaseUserId)
+                    showToast("Updated to @$cleanNew")
+                }
+                UsernameCheckStatus.TAKEN -> showToast("@$cleanNew is already taken")
+                UsernameCheckStatus.INVALID -> showToast("Invalid username format")
+                UsernameCheckStatus.ERROR -> showToast("Couldn't verify username — check internet")
+            }
+        }
     }
 
     private fun markChecklist(
@@ -999,6 +1054,7 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
     private fun performLogout() {
         realtimeUnsubscribe?.invoke()
         realtimeUnsubscribe = null
+        EngagementWorker.cancelAll(getApplication<Application>().applicationContext)
         supabase.setAuthToken(null)
         storage.clearSessionOnly()
         _uiState.value = PovUiState(
@@ -1013,6 +1069,7 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
         val currentProfile = _uiState.value.profile
         realtimeUnsubscribe?.invoke()
         realtimeUnsubscribe = null
+        EngagementWorker.cancelAll(getApplication<Application>().applicationContext)
         viewModelScope.launch {
             supabase.deleteProfile(currentProfile.username, currentProfile.supabaseUserId)
             supabase.setAuthToken(null)
