@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2b2da6">
+<title>POV Admin Panel — Live Control Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Lilita+One&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#cdd0ee;--ink:#2a2cb0;--deep:#1d1b4d;--blue:#1a8be0;--indigo:#3b3db4;--white:#fff;
+  --px:'Pixelify Sans',ui-monospace,monospace;--body:'Inter',system-ui,sans-serif;--logo:'Lilita One',Impact,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--deep);font-family:var(--body);font-size:15px;line-height:1.45}
+.wrap{max-width:720px;margin:0 auto;min-height:100vh;background:#fff;box-shadow:0 20px 60px rgba(29,27,77,.18)}
+.px{font-family:var(--px);font-weight:700;text-transform:lowercase}
+.ph-head{position:relative;padding:20px 18px 46px;color:#fff;background:linear-gradient(180deg,#2b2da6 0%,#4468e0 55%,#5aa4ff 100%)}
+.ph-bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{font-family:var(--logo);font-size:34px;line-height:1;color:#fff;transform:rotate(-4deg);-webkit-text-stroke:5px var(--deep);paint-order:stroke fill;text-shadow:0 3px 0 var(--deep)}
+.live-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 14px;border-radius:99px;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.35);font:700 12px var(--px);letter-spacing:.06em;text-transform:uppercase}
+.dot{width:9px;height:9px;border-radius:50%;background:#ff5b6a}
+.dot.on{background:#34eb83;box-shadow:0 0 10px #34eb83;animation:pulse 1.5s infinite}
+@keyframes pulse{50%{opacity:.45}}
+.head-sub{margin:10px 0 0;font-weight:600;font-size:14px;color:rgba(255,255,255,.9)}
+.psheet{position:relative;margin-top:-26px;background:#fff;border-radius:34px 34px 0 0;padding:20px 16px 60px;min-height:70vh}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px;background:#f2f5ff;padding:6px;border-radius:22px;border:2px solid #dfe5ff}
+.tab{border:0;background:transparent;border-radius:16px;padding:10px 6px;font:700 14px var(--px);color:#5a5c92;cursor:pointer;text-transform:lowercase;transition:.15s}
+.tab.on{background:var(--indigo);color:#fff;box-shadow:0 4px 12px rgba(59,61,180,.28)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}
+.tile{border-radius:24px;padding:16px;min-height:108px;display:flex;flex-direction:column;justify-content:flex-end;border:1.5px solid rgba(0,0,0,.05)}
+.tile b{font:700 36px/1 var(--px);color:var(--deep)}
+.tile span{font-weight:800;font-size:12px;color:#3a3b6b;margin-top:4px;text-transform:uppercase;letter-spacing:.05em}
+.vc{border-radius:26px;padding:18px;margin-bottom:14px;border:2px solid #dfe5ff;background:linear-gradient(155deg,#f5f7ff,#fff)}
+.vc h2{margin:0 0 10px;font:700 24px/1 var(--px);color:var(--ink)}
+.fld{margin-bottom:12px}
+.fld label{display:block;font:700 11px var(--body);text-transform:uppercase;letter-spacing:.08em;color:#6c6e9a;margin-bottom:6px}
+input[type=text],input[type=password],textarea,select{width:100%;font:600 15px var(--body);color:var(--deep);background:#f4f6ff;border:2px solid #dfe5ff;border-radius:16px;padding:11px 14px}
+textarea{min-height:96px;resize:vertical}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--blue);background:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:99px;padding:11px 20px;font:700 15px var(--px);text-transform:lowercase;cursor:pointer;background:var(--indigo);color:#fff;box-shadow:0 4px 0 var(--deep);transition:.12s}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--deep)}
+.btn.blue{background:var(--blue)}
+.btn.hot{background:#d91e36;box-shadow:0 4px 0 #6e0816}
+.btn.ghost{background:#eef1ff;color:var(--indigo);box-shadow:none}
+.btn.sm{padding:7px 14px;font-size:13px;box-shadow:none}
+.list{display:flex;flex-direction:column;gap:10px}
+.urow{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:20px;border:2px solid #e3e7f0;background:#fff;cursor:pointer;transition:.12s}
+.urow:hover{border-color:var(--blue);background:#f8faff}
+.uava{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#3b3db4,#5aa4ff);color:#fff;display:grid;place-items:center;font:700 18px var(--px);flex:none}
+.uinfo{flex:1;min-width:0}
+.uinfo b{display:block;font:800 15px var(--body);color:var(--deep)}
+.uinfo small{display:block;font:600 12px var(--body);color:#6c6e9a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{display:inline-block;padding:3px 9px;border-radius:99px;font:800 11px var(--body);text-transform:uppercase;letter-spacing:.04em}
+.badge.real{background:#dcf7e6;color:#0b7a3e}
+.badge.auto{background:#ffe8f3;color:#b0005a}
+.badge.warn{background:#fff3d6;color:#915a00}
+.msgbox{border:2px solid #e3e7f0;border-radius:18px;padding:12px 14px;background:#fff}
+.msghead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.msgbody{font-weight:700;font-size:15px;color:var(--deep);word-break:break-word}
+.checkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;max-height:180px;overflow:auto;padding:4px}
+.chk{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:14px;border:2px solid #dfe5ff;background:#fff;font:700 13px var(--body);cursor:pointer}
+.bd{position:fixed;inset:0;z-index:50;background:rgba(29,27,77,.6);display:flex;align-items:flex-end;justify-content:center}
+.bd[hidden]{display:none}
+.sh{width:min(100%,680px);max-height:90vh;background:#fff;border-radius:30px 30px 0 0;display:flex;flex-direction:column;overflow:hidden}
+.sh header{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:2px solid #eef0f8}
+.sh header h3{margin:0;font:700 22px var(--px);color:var(--ink)}
+.sh .bodyx{padding:16px 18px 28px;overflow:auto}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--deep);color:#fff;font:700 14px var(--body);padding:11px 20px;border-radius:99px;z-index:90;display:none}
+.toast.show{display:block}
+pre{background:#12113a;color:#c9ecff;padding:14px;border-radius:16px;overflow:auto;font-size:12px;line-height:1.45}
+.foot{text-align:center;margin-top:26px;font:700 11px var(--px);letter-spacing:1.4px;color:#7a7cab}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="ph-head">
+    <div class="ph-bar">
+      <div class="logo">POV ADMIN</div>
+      <div class="live-pill"><span class="dot" id="liveDot"></span><span id="liveTxt">CONNECTING</span></div>
+    </div>
+    <p class="head-sub">Real-time control center for p0v.me • Users, Inboxes, Broadcasts &amp; Moderation</p>
+  </header>
+
+  <main class="psheet">
+    <!-- Auth / Key Bar -->
+    <div class="vc" id="authBox">
+      <h2>server connection</h2>
+      <div class="fld">
+        <label>Supabase Project URL</label>
+        <input type="text" id="cfgUrl" value="https://aglnqyjjvplaqtlxlrae.supabase.co">
+      </div>
+      <div class="fld">
+        <label>Supabase Service Role Key (saved only in this browser)</label>
+        <input type="password" id="cfgKey" placeholder="Paste sb_secret_... or service_role JWT key">
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn" id="btnConnect">connect &amp; sync live</button>
+        <button class="btn ghost sm" id="btnClearKey">clear saved key</button>
+      </div>
+    </div>
+
+    <!-- Stats Tiles -->
+    <div class="tiles">
+      <div class="tile" style="background:#e8eaff"><b id="stUsers">0</b><span>Total Users</span></div>
+      <div class="tile" style="background:#e0f4ff"><b id="stMsgs">0</b><span>Queued Server Msgs</span></div>
+      <div class="tile" style="background:#ffe8f3"><b id="stReports">0</b><span>Open Reports</span></div>
+      <div class="tile" style="background:#fff4d9"><b id="stBans">0</b><span>Banned Senders</span></div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="tabs">
+      <button class="tab on" data-tab="users">users</button>
+      <button class="tab" data-tab="send">broadcast</button>
+      <button class="tab" data-tab="reports">reports</button>
+      <button class="tab" data-tab="setup">sql setup</button>
+    </div>
+
+    <!-- TAB 1: USERS -->
+    <section id="tab-users">
+      <div class="fld">
+        <input type="text" id="userSearch" placeholder="Search @username or display name...">
+      </div>
+      <div class="list" id="userList"></div>
+    </section>
+
+    <!-- TAB 2: BROADCAST / GROUP / DIRECT MESSAGE -->
+    <section id="tab-send" hidden>
+      <div class="vc">
+        <h2>send custom message</h2>
+        <div class="fld">
+          <label>Target Audience</label>
+          <select id="sendMode">
+            <option value="all">All Users (Broadcast)</option>
+            <option value="single">Specific User</option>
+            <option value="group">Custom Group (Select Users)</option>
+          </select>
+        </div>
+        <div class="fld" id="singleWrap" hidden>
+          <label>Select User</label>
+          <select id="singleTarget"></select>
+        </div>
+        <div class="fld" id="groupWrap" hidden>
+          <label>Select Group Members</label>
+          <div class="checkgrid" id="groupChecks"></div>
+        </div>
+        <div class="fld">
+          <label>Message Text</label>
+          <textarea id="msgBody" placeholder="Type your anonymous / admin message here..."></textarea>
+        </div>
+        <button class="btn blue" id="btnSendMsg">send message now</button>
+      </div>
+    </section>
+
+    <!-- TAB 3: REPORTS & BANS -->
+    <section id="tab-reports" hidden>
+      <div class="vc">
+        <h2>reported messages</h2>
+        <div class="list" id="reportList"></div>
+      </div>
+      <div class="vc">
+        <h2>banned senders</h2>
+        <div class="list" id="banList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SQL SETUP -->
+    <section id="tab-setup" hidden>
+      <div class="vc">
+        <h2>supabase tables &amp; pin column</h2>
+        <p style="margin:0 0 10px;color:#5a5c92;font-weight:600">Run this once in Supabase Dashboard → SQL Editor so reports, bans, and cross-phone PIN reset work cleanly:</p>
+        <pre>alter table public.profiles add column if not exists pin_hash text;
+
+create table if not exists public.reports (
+  id uuid primary key default gen_random_uuid(),
+  message_id text not null,
+  reason text not null,
+  sender_ip_hash text default '',
+  created_at timestamptz default now()
+);
+alter table public.reports enable row level security;
+create policy "auth can insert reports" on public.reports for insert to authenticated with check (true);
+
+create table if not exists public.blocked_senders (
+  id uuid primary key default gen_random_uuid(),
+  user_id text not null,
+  sender_ip_hash text not null,
+  created_at timestamptz default now(),
+  unique(user_id, sender_ip_hash)
+);
+alter table public.blocked_senders enable row level security;
+create policy "auth can insert blocks" on public.blocked_senders for insert to authenticated with check (true);</pre>
+      </div>
+    </section>
+
+    <div class="foot">POV ADMIN PANEL • VERSION 1.0.0.0</div>
+  </main>
+</div>
+
+<!-- User Inspector Modal -->
+<div class="bd" id="userModal" hidden>
+  <div class="sh">
+    <header>
+      <h3 id="modTitle">@username</h3>
+      <button class="btn ghost sm" id="modClose">close</button>
+    </header>
+    <div class="bodyx">
+      <div class="vc">
+        <h2>account actions</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+          <input type="text" id="newPinInput" maxlength="4" placeholder="New 4-char PIN" style="flex:1;min-width:140px">
+          <button class="btn sm" id="btnResetPin">reset pin</button>
+          <button class="btn hot sm" id="btnDelUser">delete username</button>
+        </div>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="directMsgInput" placeholder="Send direct message to this user..." style="flex:1">
+          <button class="btn blue sm" id="btnDirectSend">send</button>
+        </div>
+      </div>
+
+      <div class="vc">
+        <h2>server inbox (real vs auto)</h2>
+        <div class="list" id="modInboxList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const storeKey = 'pov.admin.cfg.v1';
+  let state = { url: 'https://aglnqyjjvplaqtlxlrae.supabase.co', key: '', users: [], msgs: [], reports: [], bans: [], activeUser: null, ws: null };
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(storeKey) || '{}');
+    if (saved.url) state.url = saved.url;
+    if (saved.key) state.key = saved.key;
+  } catch(e){}
+
+  $('cfgUrl').value = state.url;
+  $('cfgKey').value = state.key;
+
+  function toast(m){
+    const el = $('toast'); el.textContent = m; el.classList.add('show');
+    clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  function hdrs(extra={}){
+    const h = { 'Content-Type':'application/json', apikey: state.key, ...extra };
+    if (/^eyJ/.test(state.key) || /^sb_secret_/.test(state.key)) h.Authorization = 'Bearer ' + state.key;
+    return h;
+  }
+
+  async function api(path, opts={}){
+    if (!state.key) throw new Error('Enter Supabase service_role key first');
+    const r = await fetch(state.url.replace(/\/$/,'') + '/rest/v1/' + path, {
+      ...opts,
+      headers: hdrs(opts.headers || {})
+    });
+    const txt = await r.text();
+    let data = null; try { data = txt ? JSON.parse(txt) : null; } catch(e){}
+    if (!r.ok) throw new Error((data && data.message) || txt || ('HTTP ' + r.status));
+    return data;
+  }
+
+  async function sha256(str){
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+  }
+
+  async function refreshAll(){
+    if (!state.key) return;
+    try {
+      const [users, msgs] = await Promise.all([
+        api('profiles?select=*&order=created_at.desc'),
+        api('messages?select=*&order=created_at.desc&limit=500')
+      ]);
+      state.users = users || [];
+      state.msgs = msgs || [];
+      state.reports = await api('reports?select=*&order=created_at.desc').catch(() => []);
+      state.bans = await api('blocked_senders?select=*&order=created_at.desc').catch(() => []);
+      render();
+    } catch(e) {
+      toast('Error: ' + e.message);
+    }
+  }
+
+  function connectRealtime(){
+    if (state.ws) try { state.ws.close(); } catch(e){}
+    if (!state.key) return;
+    const wsUrl = state.url.replace(/^https:/,'wss:').replace(/\/$/,'') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(state.key) + '&vsn=1.0.0';
+    const ws = new WebSocket(wsUrl);
+    state.ws = ws;
+    ws.onopen = () => {
+      $('liveDot').classList.add('on');
+      $('liveTxt').textContent = 'LIVE REALTIME';
+      ['profiles','messages','reports','blocked_senders'].forEach((t, i) => {
+        ws.send(JSON.stringify({
+          topic: 'realtime:public:' + t,
+          event: 'phx_join',
+          ref: String(i+1),
+          payload: { config: { postgres_changes: [{ event:'*', schema:'public', table: t }] } }
+        }));
+      });
+      state._hb = setInterval(() => {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ topic:'phoenix', event:'heartbeat', payload:{}, ref:'hb' }));
+      }, 25000);
+    };
+    ws.onmessage = ev => {
+      try {
+        const d = JSON.parse(ev.data);
+        if (d.event === 'postgres_changes') refreshAll();
+      } catch(e){}
+    };
+    ws.onclose = () => {
+      $('liveDot').classList.remove('on');
+      $('liveTxt').textContent = 'OFFLINE';
+      clearInterval(state._hb);
+    };
+  }
+
+  function render(){
+    $('stUsers').textContent = state.users.length;
+    $('stMsgs').textContent = state.msgs.length;
+    $('stReports').textContent = state.reports.length;
+    $('stBans').textContent = state.bans.length;
+
+    const q = $('userSearch').value.trim().toLowerCase();
+    const filtered = state.users.filter(u => !q || (u.username||'').includes(q) || (u.display_name||'').toLowerCase().includes(q));
+    $('userList').innerHTML = filtered.map(u => {
+      const count = state.msgs.filter(m => m.recipient_id === u.id || m.recipient_id === u.username).length;
+      return `<div class="urow" data-uid="${u.id}">
+        <div class="uava">${(u.username||'?')[0].toUpperCase()}</div>
+        <div class="uinfo">
+          <b>@${u.username} ${u.display_name ? '· ' + u.display_name : ''}</b>
+          <small>ID: ${u.id} • ${count} queued server msg(s)</small>
+        </div>
+        <span class="badge real">Inspect</span>
+      </div>`;
+    }).join('') || '<p style="color:#6c6e9a;font-weight:600">No users found.</p>';
+
+    document.querySelectorAll('.urow[data-uid]').forEach(el => {
+      el.onclick = () => openUserModal(el.getAttribute('data-uid'));
+    });
+
+    $('singleTarget').innerHTML = state.users.map(u => `<option value="${u.id}">@${u.username}</option>`).join('');
+    $('groupChecks').innerHTML = state.users.map(u => `<label class="chk"><input type="checkbox" value="${u.id}">@${u.username}</label>`).join('');
+
+    $('reportList').innerHTML = state.reports.map(r => `
+      <div class="msgbox">
+        <div class="msghead">
+          <span class="badge warn">${r.reason || 'reported'}</span>
+          <small style="color:#6c6e9a">${(r.created_at||'').slice(0,16)}</small>
+        </div>
+        <div class="msgbody">Message ID: ${r.message_id}</div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn hot sm" onclick="banFromReport('${r.id}','${r.sender_ip_hash||('sender_'+r.message_id)}','${r.message_id}')">ban sender &amp; delete</button>
+          <button class="btn ghost sm" onclick="dismissReport('${r.id}')">dismiss</button>
+        </div>
+      </div>
+    `).join('') || '<p style="color:#6c6e9a;font-weight:600">No reports yet.</p>';
+
+    $('banList').innerHTML = state.bans.map(b => `
+      <div class="msgbox" style="display:flex;justify-content:space-between;align-items:center">
+        <div><b>${b.sender_ip_hash}</b><br><small style="color:#6c6e9a">Scope: ${b.user_id}</small></div>
+        <button class="btn ghost sm" onclick="unbanSender('${b.id}')">unban</button>
+      </div>
+    `).join('') || '<p style="color:#6c6e9a;font-weight:600">No banned senders.</p>';
+
+    if (state.activeUser) renderUserModalInbox();
+  }
+
+  function openUserModal(uid){
+    state.activeUser = state.users.find(u => u.id === uid) || null;
+    if (!state.activeUser) return;
+    $('modTitle').textContent = '@' + state.activeUser.username;
+    $('newPinInput').value = '';
+    $('directMsgInput').value = '';
+    renderUserModalInbox();
+    $('userModal').hidden = false;
+  }
+
+  function renderUserModalInbox(){
+    const u = state.activeUser;
+    if (!u) return;
+    const list = state.msgs.filter(m => m.recipient_id === u.id || m.recipient_id === u.username);
+    $('modInboxList').innerHTML = list.map(m => {
+      const isAuto = String(m.id).startsWith('auto_') || String(m.body||'').startsWith('[ADMIN]');
+      return `<div class="msgbox">
+        <div class="msghead">
+          <span class="badge ${isAuto ? 'auto' : 'real'}">${isAuto ? 'AUTO / ADMIN' : 'REAL FRIEND'}</span>
+          <small style="color:#6c6e9a">${(m.created_at||'').slice(0,19).replace('T',' ')}</small>
+        </div>
+        <div class="msgbody">${m.body || ''}</div>
+      </div>`;
+    }).join('') || '<p style="color:#6c6e9a;font-weight:600">No undelivered messages on server (already delivered to user device).</p>';
+  }
+
+  window.banFromReport = async (repId, hash, msgId) => {
+    try {
+      await api('blocked_senders', { method:'POST', body: JSON.stringify({ user_id:'global', sender_ip_hash: hash }) });
+      await api('messages?id=eq.' + encodeURIComponent(msgId), { method:'DELETE' }).catch(()=>{});
+      await api('reports?id=eq.' + encodeURIComponent(repId), { method:'DELETE' });
+      toast('Sender banned & report cleared');
+      refreshAll();
+    } catch(e){ toast('Ban failed: ' + e.message); }
+  };
+
+  window.dismissReport = async (repId) => {
+    try {
+      await api('reports?id=eq.' + encodeURIComponent(repId), { method:'DELETE' });
+      toast('Report dismissed');
+      refreshAll();
+    } catch(e){ toast('Error: ' + e.message); }
+  };
+
+  window.unbanSender = async (banId) => {
+    try {
+      await api('blocked_senders?id=eq.' + encodeURIComponent(banId), { method:'DELETE' });
+      toast('Sender unbanned');
+      refreshAll();
+    } catch(e){ toast('Error: ' + e.message); }
+  };
+
+  $('btnConnect').onclick = () => {
+    state.url = $('cfgUrl').value.trim();
+    state.key = $('cfgKey').value.trim();
+    localStorage.setItem(storeKey, JSON.stringify({ url: state.url, key: state.key }));
+    connectRealtime();
+    refreshAll();
+    toast('Connected to Supabase');
+  };
+
+  $('btnClearKey').onclick = () => {
+    localStorage.removeItem(storeKey);
+    state.key = ''; $('cfgKey').value = '';
+    if (state.ws) state.ws.close();
+    toast('Saved key cleared');
+  };
+
+  document.querySelectorAll('.tab').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('on'));
+      btn.classList.add('on');
+      const t = btn.getAttribute('data-tab');
+      ['users','send','reports','setup'].forEach(k => $('tab-' + k).hidden = (k !== t));
+    };
+  });
+
+  $('userSearch').oninput = render;
+  $('modClose').onclick = () => { $('userModal').hidden = true; state.activeUser = null; };
+
+  $('btnDelUser').onclick = async () => {
+    if (!state.activeUser) return;
+    const u = state.activeUser;
+    if (!confirm('Delete @' + u.username + ' permanently and free this username?')) return;
+    try {
+      await api('messages?recipient_id=eq.' + encodeURIComponent(u.id), { method:'DELETE' }).catch(()=>{});
+      await api('profiles?id=eq.' + encodeURIComponent(u.id), { method:'DELETE' });
+      $('userModal').hidden = true; state.activeUser = null;
+      toast('@' + u.username + ' deleted!');
+      refreshAll();
+    } catch(e){ toast('Delete failed: ' + e.message); }
+  };
+
+  $('btnResetPin').onclick = async () => {
+    if (!state.activeUser) return;
+    const pin = $('newPinInput').value.trim();
+    if (pin.length !== 4) return toast('Enter a 4-character PIN');
+    try {
+      const h = await sha256(state.activeUser.username.toLowerCase() + ':' + pin);
+      await api('profiles?id=eq.' + encodeURIComponent(state.activeUser.id), {
+        method:'PATCH',
+        body: JSON.stringify({ pin_hash: h })
+      });
+      toast('PIN reset for @' + state.activeUser.username);
+    } catch(e){ toast('Run SQL setup first for pin_hash: ' + e.message); }
+  };
+
+  $('btnDirectSend').onclick = async () => {
+    if (!state.activeUser) return;
+    const txt = $('directMsgInput').value.trim();
+    if (!txt) return toast('Write a message first');
+    try {
+      await api('messages', { method:'POST', body: JSON.stringify({ recipient_id: state.activeUser.id, body: txt }) });
+      $('directMsgInput').value = '';
+      toast('Sent to @' + state.activeUser.username);
+      refreshAll();
+    } catch(e){ toast('Send failed: ' + e.message); }
+  };
+
+  $('sendMode').onchange = () => {
+    const m = $('sendMode').value;
+    $('singleWrap').hidden = m !== 'single';
+    $('groupWrap').hidden = m !== 'group';
+  };
+
+  $('btnSendMsg').onclick = async () => {
+    const txt = $('msgBody').value.trim();
+    if (!txt) return toast('Write a message first');
+    const mode = $('sendMode').value;
+    let targets = [];
+    if (mode === 'all') targets = state.users.map(u => u.id);
+    else if (mode === 'single') targets = [$('singleTarget').value].filter(Boolean);
+    else targets = Array.from(document.querySelectorAll('#groupChecks input:checked')).map(c => c.value);
+
+    if (!targets.length) return toast('Select at least 1 recipient');
+    try {
+      const rows = targets.map(id => ({ recipient_id: id, body: txt }));
+      await api('messages', { method:'POST', body: JSON.stringify(rows) });
+      $('msgBody').value = '';
+      toast('Sent to ' + targets.length + ' user(s)!');
+      refreshAll();
+    } catch(e){ toast('Broadcast failed: ' + e.message); }
+  };
+
+  if (state.key) { connectRealtime(); refreshAll(); }
+})();
+</script>
+</body>
+</html>

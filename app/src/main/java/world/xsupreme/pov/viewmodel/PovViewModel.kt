@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import world.xsupreme.pov.data.EngagementWorker
+import world.xsupreme.pov.data.InboxPollWorker
 import world.xsupreme.pov.data.LocalStorage
 import world.xsupreme.pov.data.NotificationHelper
 import world.xsupreme.pov.data.OffensiveFilter
@@ -640,6 +641,7 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun syncInboxAndRealtime(username: String, supabaseUserId: String = "") {
         val ctx = getApplication<Application>().applicationContext
+        InboxPollWorker.schedule(ctx)
         refreshInbox()
         realtimeUnsubscribe?.invoke()
         val recipientKey = supabaseUserId.ifBlank { username }
@@ -1054,7 +1056,9 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
     private fun performLogout() {
         realtimeUnsubscribe?.invoke()
         realtimeUnsubscribe = null
-        EngagementWorker.cancelAll(getApplication<Application>().applicationContext)
+        val ctx = getApplication<Application>().applicationContext
+        EngagementWorker.cancelAll(ctx)
+        InboxPollWorker.cancel(ctx)
         supabase.setAuthToken(null)
         storage.clearSessionOnly()
         _uiState.value = PovUiState(
@@ -1069,7 +1073,9 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
         val currentProfile = _uiState.value.profile
         realtimeUnsubscribe?.invoke()
         realtimeUnsubscribe = null
-        EngagementWorker.cancelAll(getApplication<Application>().applicationContext)
+        val ctx = getApplication<Application>().applicationContext
+        EngagementWorker.cancelAll(ctx)
+        InboxPollWorker.cancel(ctx)
         viewModelScope.launch {
             supabase.deleteProfile(currentProfile.username, currentProfile.supabaseUserId)
             supabase.setAuthToken(null)

@@ -90,6 +90,20 @@ fun SettingsScreen(
         runCatching { context.startActivity(intent) }
     }
 
+    val openBatterySettings: () -> Unit = {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                data = Uri.parse("package:${context.packageName}")
+            }
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", context.packageName, null)
+            }
+        }
+        val launched = runCatching { context.startActivity(intent) }.isSuccess
+        if (!launched) openAppInfoSettings()
+    }
+
     val handleToggleAlerts: () -> Unit = {
         val target = !settings.newMessageAlerts
         if (target && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -147,6 +161,11 @@ fun SettingsScreen(
                 title = "New message alerts",
                 checked = settings.newMessageAlerts,
                 onClick = handleToggleAlerts
+            )
+            SettingActionRow(
+                title = "Keep alerts active in background",
+                subtitle = "Disable battery restriction so alerts arrive when app is closed",
+                onClick = openBatterySettings
             )
             SettingActionRow(
                 title = "Android notification settings",
