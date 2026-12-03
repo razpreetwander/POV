@@ -57,7 +57,8 @@ fun SettingsScreen(
     onToggleOffensiveFilter: () -> Unit,
     onCopyLink: () -> Unit,
     onClearCache: () -> Unit,
-    onOpenLegal: () -> Unit,
+    onOpenPrivacy: () -> Unit,
+    onOpenTerms: () -> Unit,
     onLogout: () -> Unit,
     onDeleteAccount: () -> Unit
 ) {
@@ -183,11 +184,11 @@ fun SettingsScreen(
             )
             SettingActionRow(
                 title = "Privacy policy",
-                onClick = onOpenLegal
+                onClick = onOpenPrivacy
             )
             SettingActionRow(
                 title = "Terms of service",
-                onClick = onOpenLegal
+                onClick = onOpenTerms
             )
             SettingActionRow(
                 title = "Log out and reset",

@@ -341,13 +341,13 @@ fun ProfileScreen(
 
                 Spacer(Modifier.height(12.dp))
 
-                // .lvl yellow badge + XP bar
+                // .lvl blue pill + XP bar
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(
                         modifier = Modifier
                             .shadow(4.dp, RoundedCornerShape(99.dp))
                             .clip(RoundedCornerShape(99.dp))
-                            .background(YellowBadge)
+                            .background(Color(0xFFE0F4FF))
                             .padding(horizontal = 14.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -355,7 +355,7 @@ fun ProfileScreen(
                         Icon(
                             imageVector = Icons.Rounded.Star,
                             contentDescription = null,
-                            tint = DeepIndigo,
+                            tint = Color(0xFF1A8BE0),
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
@@ -379,16 +379,16 @@ fun ProfileScreen(
                                 .fillMaxWidth(animatedXp)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(99.dp))
-                                .background(YellowBadge)
+                                .background(Color(0xFF9FD0FF))
                         )
                     }
                 }
 
                 Spacer(Modifier.height(16.dp))
 
-                // .hbtns: share, N answers, activity
+                // .hbtns: share, N answers, activity (all single-line)
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     HeaderActionPill(
@@ -398,35 +398,39 @@ fun ProfileScreen(
                     )
                     Row(
                         modifier = Modifier
-                            .height(48.dp)
+                            .height(44.dp)
                             .clip(RoundedCornerShape(26.dp))
                             .background(Color.White.copy(alpha = 0.2f))
                             .border(2.dp, Color.White.copy(alpha = 0.42f), RoundedCornerShape(26.dp))
                             .clickable { onGoToMainTab(MainTab.INBOX) }
-                            .padding(horizontal = 18.dp),
+                            .padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(99.dp))
-                                .background(YellowBadge)
+                                .background(Color(0xFF1A8BE0))
                                 .padding(horizontal = 8.dp, vertical = 1.dp)
                         ) {
                             Text(
                                 text = "$repliedCount",
                                 fontFamily = BodyFont,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 14.sp,
-                                color = Color(0xFF111111)
+                                fontSize = 13.sp,
+                                color = Color.White,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                         Text(
                             text = "answers",
                             fontFamily = BodyFont,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 16.sp,
-                            color = Color.White
+                            fontSize = 14.sp,
+                            color = Color.White,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                     HeaderActionPill(
@@ -509,41 +513,50 @@ fun ProfileScreen(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
-
-            // Checklist rows (.srow)
-            SheetChecklistRow(
-                tileColor = Color(0xFFE8EDFF),
-                iconTint = Color(0xFF3B3DB4),
-                icon = Icons.Rounded.CameraAlt,
-                label = "Add your profile photo",
-                done = checklist.photoAdded,
-                onClick = onEditPhoto
-            )
-            SheetChecklistRow(
-                tileColor = Color(0xFFE0F4FF),
-                iconTint = Color(0xFF1A8BE0),
-                icon = Icons.Rounded.Share,
-                label = "Share your POV link to your story",
-                done = checklist.linkShared,
-                onClick = onShareProfile
-            )
-            SheetChecklistRow(
-                tileColor = Color(0xFFFFE8F3),
-                iconTint = Color(0xFFFF69B4),
-                icon = Icons.Rounded.Whatshot,
-                label = "Play Confessions & reply to 1 question",
-                done = checklist.replied && checklist.confessionShared,
-                onClick = onPlayConfessions
-            )
-            SheetChecklistRow(
-                tileColor = Color(0xFFFFF4D9),
-                iconTint = Color(0xFFE59D00),
-                icon = Icons.Rounded.Link,
-                label = "Copy POV link for your bio",
-                done = checklist.instaBioAdded,
-                onClick = onCopyBioLink
-            )
+            // Checklist rows (.srow) — disappear once completed!
+            if (!checklist.photoAdded || !checklist.linkShared || !(checklist.replied && checklist.confessionShared) || !checklist.instaBioAdded) {
+                Spacer(Modifier.height(14.dp))
+                if (!checklist.photoAdded) {
+                    SheetChecklistRow(
+                        tileColor = Color(0xFFE8EDFF),
+                        iconTint = Color(0xFF3B3DB4),
+                        icon = Icons.Rounded.CameraAlt,
+                        label = "Add your profile photo",
+                        done = false,
+                        onClick = onEditPhoto
+                    )
+                }
+                if (!checklist.linkShared) {
+                    SheetChecklistRow(
+                        tileColor = Color(0xFFE0F4FF),
+                        iconTint = Color(0xFF1A8BE0),
+                        icon = Icons.Rounded.Share,
+                        label = "Share your POV link to your story",
+                        done = false,
+                        onClick = onShareProfile
+                    )
+                }
+                if (!(checklist.replied && checklist.confessionShared)) {
+                    SheetChecklistRow(
+                        tileColor = Color(0xFFFFE8F3),
+                        iconTint = Color(0xFFFF69B4),
+                        icon = Icons.Rounded.Whatshot,
+                        label = "Play Confessions & reply to 1 question",
+                        done = false,
+                        onClick = onPlayConfessions
+                    )
+                }
+                if (!checklist.instaBioAdded) {
+                    SheetChecklistRow(
+                        tileColor = Color(0xFFFFF4D9),
+                        iconTint = Color(0xFFE59D00),
+                        icon = Icons.Rounded.Link,
+                        label = "Copy POV link for your bio",
+                        done = false,
+                        onClick = onCopyBioLink
+                    )
+                }
+            }
 
             // ===== All 12 Pastel .vc Section Cards =====
             Spacer(Modifier.height(14.dp))
@@ -837,28 +850,30 @@ private fun HeaderActionPill(
 ) {
     Row(
         modifier = Modifier
-            .height(48.dp)
+            .height(44.dp)
             .clip(RoundedCornerShape(26.dp))
             .background(Color.White.copy(alpha = 0.2f))
             .border(2.dp, Color.White.copy(alpha = 0.42f), RoundedCornerShape(26.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
             text = label,
             fontFamily = BodyFont,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 16.sp,
-            color = Color.White
+            fontSize = 14.sp,
+            color = Color.White,
+            maxLines = 1,
+            softWrap = false
         )
         if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
     }

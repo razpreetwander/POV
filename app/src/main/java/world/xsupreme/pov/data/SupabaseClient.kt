@@ -200,6 +200,25 @@ class SupabaseClient {
         }.getOrDefault(false)
     }
 
+    suspend fun deleteProfile(username: String, supabaseUserId: String = ""): Boolean = withContext(Dispatchers.IO) {
+        if (!isConfigured() || (username.isBlank() && supabaseUserId.isBlank())) return@withContext true
+        val clean = URLEncoder.encode(username.lowercase().trim(), "UTF-8")
+        val uid = URLEncoder.encode(supabaseUserId.trim(), "UTF-8")
+        runCatching {
+            val url = if (supabaseUserId.isNotBlank()) {
+                "$baseUrl/rest/v1/profiles?id=eq.$uid"
+            } else {
+                "$baseUrl/rest/v1/profiles?username=eq.$clean"
+            }
+            val req = Request.Builder()
+                .url(url)
+                .addSupabaseHeaders()
+                .delete()
+                .build()
+            client.newCall(req).execute().use { it.isSuccessful }
+        }.getOrDefault(false)
+    }
+
     suspend fun fetchMessages(username: String, supabaseUserId: String = ""): List<PovMessage> = withContext(Dispatchers.IO) {
         if (!isConfigured() || (username.isBlank() && supabaseUserId.isBlank())) return@withContext emptyList()
         val keys = listOfNotNull(

@@ -26,11 +26,12 @@ import world.xsupreme.pov.BuildConfig
 import world.xsupreme.pov.R
 import world.xsupreme.pov.model.ShareTarget
 import world.xsupreme.pov.model.UserProfile
+import world.xsupreme.pov.theme.AllCardStyles
 import world.xsupreme.pov.theme.AvatarPalette
 import world.xsupreme.pov.theme.CardArtRenderer
 import world.xsupreme.pov.theme.CardStyle
 import world.xsupreme.pov.theme.PovColors
-import world.xsupreme.pov.theme.ReplyCardGradients
+import world.xsupreme.pov.theme.ReplyFontOptions
 import world.xsupreme.pov.theme.formatPrompt
 import java.io.File
 import java.io.FileOutputStream
@@ -83,10 +84,11 @@ object ShareUtils {
         promptText: String,
         messageContent: String,
         replyText: String,
-        gradientIndex: Int,
+        styleIndex: Int,
+        fontIndex: Int,
         target: ShareTarget
     ) {
-        val uri = renderReplyCardUri(context, promptText, messageContent, replyText, gradientIndex)
+        val uri = renderReplyCardUri(context, promptText, messageContent, replyText, styleIndex, fontIndex)
         val shareText = if (replyText.isNotBlank()) {
             "Q: $messageContent\nA: $replyText — p0v.me"
         } else {
@@ -350,7 +352,8 @@ object ShareUtils {
         promptText: String,
         messageContent: String,
         replyText: String,
-        gradientIndex: Int
+        styleIndex: Int,
+        fontIndex: Int
     ): Uri? = withContext(Dispatchers.IO) {
         runCatching {
             val width = 1080
@@ -358,26 +361,37 @@ object ShareUtils {
             val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
 
-            val (gStart, gEnd) = ReplyCardGradients[gradientIndex.coerceIn(0, ReplyCardGradients.lastIndex)]
-            // Full-screen gradient backdrop (no black borders on Story!)
-            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(
-                    0f, 0f, width.toFloat(), height.toFloat(),
-                    gStart.toArgb(), gEnd.toArgb(),
-                    Shader.TileMode.CLAMP
-                )
-            }
-            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+            val cardStyle = AllCardStyles[styleIndex.coerceIn(0, AllCardStyles.lastIndex)]
+            CardArtRenderer.drawCardBackground(
+                canvas = canvas,
+                width = width.toFloat(),
+                height = height.toFloat(),
+                cardStyle = cardStyle,
+                drawSheen = false
+            )
+            CardArtRenderer.drawSticker(
+                canvas = canvas,
+                width = width.toFloat(),
+                height = height.toFloat(),
+                cardStyle = cardStyle,
+                sizePx = 136f
+            )
 
             val pixelTypeface = ResourcesCompat.getFont(context, R.font.pixelify_sans) ?: Typeface.DEFAULT_BOLD
             val bodyTypeface = ResourcesCompat.getFont(context, R.font.inter_variable) ?: Typeface.DEFAULT_BOLD
+            val chosenFontOpt = ReplyFontOptions[fontIndex.coerceIn(0, ReplyFontOptions.lastIndex)]
+            val replyTypeface = when {
+                chosenFontOpt.fontKind == null -> bodyTypeface
+                chosenFontOpt.fontKind.fontRes == 0 -> Typeface.MONOSPACE
+                else -> ResourcesCompat.getFont(context, chosenFontOpt.fontKind.fontRes) ?: bodyTypeface
+            }
 
             val cardLeft = 86f
             val cardRight = width - 86f
             val cardWidth = (cardRight - cardLeft).toInt()
 
-            // Top header card
-            val headerRect = RectF(cardLeft, 440f, cardRight, 690f)
+            // Question Card Header
+            val headerRect = RectF(cardLeft, 430f, cardRight, 670f)
             val headerPath = Path().apply {
                 addRoundRect(
                     headerRect,
@@ -392,7 +406,7 @@ object ShareUtils {
 
             val headerTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = android.graphics.Color.WHITE
-                textSize = 54f
+                textSize = 52f
                 typeface = pixelTypeface
             }
             val headerLayout = StaticLayout.Builder
@@ -404,9 +418,9 @@ object ShareUtils {
             headerLayout.draw(canvas)
             canvas.restore()
 
-            // Bottom body white card
+            // Question Body (white)
             val bodyTop = headerRect.bottom
-            val bodyBottom = if (replyText.isNotBlank()) 1340f else 1120f
+            val bodyBottom = 1090f
             val bodyRect = RectF(cardLeft, bodyTop, cardRight, bodyBottom)
             val bodyPath = Path().apply {
                 addRoundRect(
@@ -430,40 +444,44 @@ object ShareUtils {
                 .setAlignment(Layout.Alignment.ALIGN_CENTER)
                 .build()
             canvas.save()
-            canvas.translate(cardLeft + 55f, bodyTop + 76f)
+            canvas.translate(cardLeft + 55f, bodyRect.centerY() - msgLayout.height / 2f)
             msgLayout.draw(canvas)
             canvas.restore()
 
+            var contentBottom = bodyBottom
             if (replyText.isNotBlank()) {
-                val replyBox = RectF(cardLeft + 56f, bodyTop + 105f + msgLayout.height, cardRight - 56f, bodyBottom - 56f)
-                val replyBoxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = android.graphics.Color.argb(24, 59, 61, 180)
-                }
-                canvas.drawRoundRect(replyBox, 40f, 40f, replyBoxPaint)
-
+                val replyTop = bodyBottom + 44f
                 val replyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = PovColors.Indigo.toArgb()
-                    textSize = 46f
-                    typeface = bodyTypeface
+                    color = cardStyle.textColor.toArgb()
+                    textSize = 58f
+                    typeface = replyTypeface
+                    setShadowLayer(10f, 0f, 4f, android.graphics.Color.argb(90, 0, 0, 0))
                 }
                 val replyLayout = StaticLayout.Builder
-                    .obtain(replyText, 0, replyText.length, replyPaint, (replyBox.width() - 60f).toInt())
+                    .obtain(replyText, 0, replyText.length, replyPaint, cardWidth - 80)
                     .setAlignment(Layout.Alignment.ALIGN_CENTER)
                     .build()
+                val replyPadRect = RectF(cardLeft + 24f, replyTop, cardRight - 24f, replyTop + replyLayout.height + 84f)
+                val replyGlass = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.argb(46, 255, 255, 255)
+                }
+                canvas.drawRoundRect(replyPadRect, 48f, 48f, replyGlass)
                 canvas.save()
-                canvas.translate(replyBox.left + 30f, replyBox.centerY() - replyLayout.height / 2f)
+                canvas.translate(cardLeft + 40f, replyPadRect.centerY() - replyLayout.height / 2f)
                 replyLayout.draw(canvas)
                 canvas.restore()
+                contentBottom = replyPadRect.bottom
             }
 
             // Brand badge below card
             val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = android.graphics.Color.WHITE
+                color = cardStyle.textColor.toArgb()
                 textSize = 40f
                 typeface = pixelTypeface
                 textAlign = Paint.Align.CENTER
+                setShadowLayer(8f, 0f, 3f, android.graphics.Color.argb(90, 0, 0, 0))
             }
-            canvas.drawText("p0v.me", width / 2f, bodyBottom + 96f, brandPaint)
+            canvas.drawText("p0v.me", width / 2f, contentBottom + 92f, brandPaint)
 
             saveBitmapToCacheUri(context, bitmap, "pov_reply_${System.currentTimeMillis()}.png")
         }.getOrNull()

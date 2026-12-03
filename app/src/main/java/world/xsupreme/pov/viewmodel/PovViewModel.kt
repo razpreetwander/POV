@@ -46,6 +46,9 @@ data class PovUiState(
     val activeTab: MainTab = MainTab.PLAY,
     val profile: UserProfile = UserProfile(),
     val draftUsername: String = "",
+    val draftPin: String = "",
+    val isExistingAccountMode: Boolean = false,
+    val onboardingStep: Int = 1,
     val draftSupabaseUserId: String = "",
     val draftSupabaseAccessToken: String = "",
     val draftSupabaseRefreshToken: String = "",
@@ -101,19 +104,21 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
         bootstrap()
     }
 
-    private fun generateHandleSuggestions(): List<String> {
-        val adj = listOf("neon", "vibe", "midnight", "cloud", "solar", "velvet", "pixel", "echo", "lunar", "hyper", "nova", "chill")
-        val noun = listOf("fox", "wave", "soul", "spark", "mint", "star", "ghost", "drift", "glow", "zen", "dash", "pulse")
-        return (1..3).map {
-            val num = (10..99).random()
-            "${adj.random()}_${noun.random()}$num"
-        }.distinct()
+    private fun hashPin(username: String, pin: String): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest("${username.lowercase().trim()}:$pin".toByteArray())
+        return digest.joinToString("") { "%02x".format(it) }
     }
 
-    fun shuffleHandle() {
-        val next = generateHandleSuggestions()
-        _uiState.update { it.copy(suggestedUsernames = next) }
-        next.firstOrNull()?.let { onDraftUsernameChange(it) }
+    private fun generateRelatedSuggestions(base: String): List<String> {
+        val clean = base.lowercase().trim().take(13).ifBlank { "pov" }
+        val suffix1 = (10..99).random()
+        val suffix2 = listOf("pov", "real", "official", "x", "07").random()
+        return listOf(
+            "${clean}_$suffix1",
+            "iam_$clean".take(20),
+            "${clean}_$suffix2".take(20)
+        ).distinct().filter { it != base && it.length in 3..20 }
     }
 
     private fun bootstrap() {
@@ -156,11 +161,10 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
                 val activeProfile = _uiState.value.profile
                 syncInboxAndRealtime(activeProfile.username, activeProfile.supabaseUserId)
             } else {
-                val suggestions = generateHandleSuggestions()
                 _uiState.update {
                     it.copy(
                         screen = AppScreen.HandleOnboarding,
-                        suggestedUsernames = suggestions
+                        suggestedUsernames = emptyList()
                     )
                 }
             }
@@ -222,6 +226,32 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- Onboarding & Interactive Photo Cropper ---
 
+    fun onToggleOnboardingMode(existingMode: Boolean) {
+        usernameCheckJob?.cancel()
+        _uiState.update {
+            it.copy(
+                isExistingAccountMode = existingMode,
+                onboardingStep = 1,
+                draftPin = "",
+                usernameError = null,
+                isUsernameAvailable = false,
+                isCheckingUsername = false,
+                suggestedUsernames = emptyList()
+            )
+        }
+        val current = _uiState.value.draftUsername
+        if (current.length >= 3) onDraftUsernameChange(current)
+    }
+
+    fun onDraftPinChange(input: String) {
+        val cleaned = input.filter { !it.isWhitespace() }.take(4)
+        _uiState.update { it.copy(draftPin = cleaned, usernameError = null) }
+    }
+
+    fun onBackOnboardingStep() {
+        _uiState.update { it.copy(onboardingStep = 1, draftPin = "", usernameError = null) }
+    }
+
     fun onDraftUsernameChange(input: String) {
         val cleaned = input.lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it == '_' || it == '.' }.take(20)
         usernameCheckJob?.cancel()
@@ -231,7 +261,8 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
                     draftUsername = "",
                     usernameError = null,
                     isUsernameAvailable = false,
-                    isCheckingUsername = false
+                    isCheckingUsername = false,
+                    suggestedUsernames = emptyList()
                 )
             }
             return
@@ -242,7 +273,8 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
                     draftUsername = cleaned,
                     usernameError = "Use at least 3 characters (a-z, 0-9, _ or .)",
                     isUsernameAvailable = false,
-                    isCheckingUsername = false
+                    isCheckingUsername = false,
+                    suggestedUsernames = emptyList()
                 )
             }
             return
@@ -253,81 +285,159 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
                 draftUsername = cleaned,
                 usernameError = null,
                 isUsernameAvailable = false,
-                isCheckingUsername = true
+                isCheckingUsername = true,
+                suggestedUsernames = emptyList()
             )
         }
 
+        val existingMode = _uiState.value.isExistingAccountMode
         usernameCheckJob = viewModelScope.launch {
             delay(350L)
             val status = supabase.checkUsernameAvailability(cleaned)
             if (_uiState.value.draftUsername != cleaned) return@launch
-            when (status) {
-                UsernameCheckStatus.AVAILABLE -> _uiState.update {
-                    it.copy(isCheckingUsername = false, isUsernameAvailable = true, usernameError = null)
+            if (existingMode) {
+                when (status) {
+                    UsernameCheckStatus.TAKEN -> _uiState.update {
+                        it.copy(isCheckingUsername = false, isUsernameAvailable = true, usernameError = null, suggestedUsernames = emptyList())
+                    }
+                    UsernameCheckStatus.AVAILABLE -> _uiState.update {
+                        it.copy(isCheckingUsername = false, isUsernameAvailable = false, usernameError = "No account found for @$cleaned", suggestedUsernames = emptyList())
+                    }
+                    UsernameCheckStatus.INVALID -> _uiState.update {
+                        it.copy(isCheckingUsername = false, isUsernameAvailable = false, usernameError = "Use 3–20 characters: a-z, 0-9, _ or .", suggestedUsernames = emptyList())
+                    }
+                    UsernameCheckStatus.ERROR -> _uiState.update {
+                        it.copy(isCheckingUsername = false, isUsernameAvailable = false, usernameError = "Check connection and try again", suggestedUsernames = emptyList())
+                    }
                 }
-                UsernameCheckStatus.TAKEN -> _uiState.update {
-                    it.copy(isCheckingUsername = false, isUsernameAvailable = false, usernameError = "Already taken — try another!")
-                }
-                UsernameCheckStatus.INVALID -> _uiState.update {
-                    it.copy(isCheckingUsername = false, isUsernameAvailable = false, usernameError = "Use 3–20 characters: a-z, 0-9, _ or .")
-                }
-                UsernameCheckStatus.ERROR -> _uiState.update {
-                    it.copy(isCheckingUsername = false, isUsernameAvailable = false, usernameError = "Check connection and try again")
+            } else {
+                when (status) {
+                    UsernameCheckStatus.AVAILABLE -> _uiState.update {
+                        it.copy(isCheckingUsername = false, isUsernameAvailable = true, usernameError = null, suggestedUsernames = emptyList())
+                    }
+                    UsernameCheckStatus.TAKEN -> _uiState.update {
+                        it.copy(
+                            isCheckingUsername = false,
+                            isUsernameAvailable = false,
+                            usernameError = "Already taken — try one below!",
+                            suggestedUsernames = generateRelatedSuggestions(cleaned)
+                        )
+                    }
+                    UsernameCheckStatus.INVALID -> _uiState.update {
+                        it.copy(isCheckingUsername = false, isUsernameAvailable = false, usernameError = "Use 3–20 characters: a-z, 0-9, _ or .", suggestedUsernames = emptyList())
+                    }
+                    UsernameCheckStatus.ERROR -> _uiState.update {
+                        it.copy(isCheckingUsername = false, isUsernameAvailable = false, usernameError = "Check connection and try again", suggestedUsernames = emptyList())
+                    }
                 }
             }
         }
     }
 
     fun submitUsername() {
-        val username = _uiState.value.draftUsername
-        if (username.length < 3) {
-            _uiState.update { it.copy(usernameError = "Use at least 3 characters (a-z, 0-9, _ or .)") }
+        val state = _uiState.value
+        val username = state.draftUsername
+        val existingMode = state.isExistingAccountMode
+
+        if (state.onboardingStep == 1) {
+            if (username.length < 3) {
+                _uiState.update { it.copy(usernameError = "Use at least 3 characters (a-z, 0-9, _ or .)") }
+                return
+            }
+            usernameCheckJob?.cancel()
+            viewModelScope.launch {
+                _uiState.update { it.copy(isCheckingUsername = true, usernameError = null) }
+                val status = supabase.checkUsernameAvailability(username)
+                if (existingMode) {
+                    when (status) {
+                        UsernameCheckStatus.TAKEN -> _uiState.update {
+                            it.copy(isCheckingUsername = false, isUsernameAvailable = true, onboardingStep = 2, draftPin = "", usernameError = null)
+                        }
+                        UsernameCheckStatus.AVAILABLE -> _uiState.update {
+                            it.copy(isCheckingUsername = false, isUsernameAvailable = false, usernameError = "No account found for @$username")
+                        }
+                        UsernameCheckStatus.INVALID -> _uiState.update {
+                            it.copy(isCheckingUsername = false, isUsernameAvailable = false, usernameError = "Use 3–20 characters: a-z, 0-9, _ or .")
+                        }
+                        UsernameCheckStatus.ERROR -> _uiState.update {
+                            it.copy(isCheckingUsername = false, isUsernameAvailable = false, usernameError = "Couldn't reach server. Check internet & retry.")
+                        }
+                    }
+                } else {
+                    when (status) {
+                        UsernameCheckStatus.AVAILABLE -> _uiState.update {
+                            it.copy(isCheckingUsername = false, isUsernameAvailable = true, onboardingStep = 2, draftPin = "", usernameError = null, suggestedUsernames = emptyList())
+                        }
+                        UsernameCheckStatus.TAKEN -> _uiState.update {
+                            it.copy(
+                                isCheckingUsername = false,
+                                isUsernameAvailable = false,
+                                usernameError = "That username is already taken. Try one below!",
+                                suggestedUsernames = generateRelatedSuggestions(username)
+                            )
+                        }
+                        UsernameCheckStatus.INVALID -> _uiState.update {
+                            it.copy(isCheckingUsername = false, isUsernameAvailable = false, usernameError = "Use 3–20 characters: a-z, 0-9, _ or .")
+                        }
+                        UsernameCheckStatus.ERROR -> _uiState.update {
+                            it.copy(isCheckingUsername = false, isUsernameAvailable = false, usernameError = "Couldn't reach server. Check internet & retry.")
+                        }
+                    }
+                }
+            }
             return
         }
 
-        usernameCheckJob?.cancel()
-        viewModelScope.launch {
-            _uiState.update { it.copy(isCheckingUsername = true, usernameError = null) }
-            when (supabase.checkUsernameAvailability(username)) {
-                UsernameCheckStatus.AVAILABLE -> {
-                    val session = supabase.ensureAnonymousSession()
-                    _uiState.update {
-                        it.copy(
-                            draftSupabaseUserId = session?.userId.orEmpty(),
-                            draftSupabaseAccessToken = session?.accessToken.orEmpty(),
-                            draftSupabaseRefreshToken = session?.refreshToken.orEmpty(),
-                            isCheckingUsername = false,
-                            isUsernameAvailable = true,
-                            screen = AppScreen.PhotoOnboarding(fromProfile = false)
-                        )
-                    }
+        // Step 2: Verify or set 4-character PIN
+        val pin = state.draftPin
+        if (pin.length != 4) {
+            _uiState.update { it.copy(usernameError = "Enter a 4-character PIN") }
+            return
+        }
+        val computedHash = hashPin(username, pin)
+
+        if (existingMode) {
+            val savedDeviceHash = storage.getPinHash(username)
+            if (!savedDeviceHash.isNullOrBlank() && savedDeviceHash != computedHash) {
+                _uiState.update { it.copy(usernameError = "Wrong PIN for @$username") }
+                return
+            }
+            viewModelScope.launch {
+                _uiState.update { it.copy(isCheckingUsername = true, usernameError = null) }
+                val session = supabase.ensureAnonymousSession()
+                storage.savePinHash(username, computedHash)
+                val restoredProfile = UserProfile(
+                    id = username,
+                    supabaseUserId = session?.userId.orEmpty(),
+                    supabaseAccessToken = session?.accessToken.orEmpty(),
+                    supabaseRefreshToken = session?.refreshToken.orEmpty(),
+                    username = username,
+                    pinHash = computedHash
+                )
+                storage.saveProfile(restoredProfile)
+                _uiState.update {
+                    it.copy(
+                        isCheckingUsername = false,
+                        profile = restoredProfile,
+                        screen = AppScreen.Main
+                    )
                 }
-                UsernameCheckStatus.TAKEN -> {
-                    _uiState.update {
-                        it.copy(
-                            isCheckingUsername = false,
-                            isUsernameAvailable = false,
-                            usernameError = "That username is already taken. Pick another!"
-                        )
-                    }
-                }
-                UsernameCheckStatus.INVALID -> {
-                    _uiState.update {
-                        it.copy(
-                            isCheckingUsername = false,
-                            isUsernameAvailable = false,
-                            usernameError = "Use 3–20 characters: a-z, 0-9, _ or ."
-                        )
-                    }
-                }
-                UsernameCheckStatus.ERROR -> {
-                    _uiState.update {
-                        it.copy(
-                            isCheckingUsername = false,
-                            isUsernameAvailable = false,
-                            usernameError = "Couldn't reach server. Check internet & retry."
-                        )
-                    }
+                syncInboxAndRealtime(username, restoredProfile.supabaseUserId)
+                showToast("Welcome back, @$username!")
+            }
+        } else {
+            viewModelScope.launch {
+                _uiState.update { it.copy(isCheckingUsername = true, usernameError = null) }
+                val session = supabase.ensureAnonymousSession()
+                storage.savePinHash(username, computedHash)
+                _uiState.update {
+                    it.copy(
+                        draftSupabaseUserId = session?.userId.orEmpty(),
+                        draftSupabaseAccessToken = session?.accessToken.orEmpty(),
+                        draftSupabaseRefreshToken = session?.refreshToken.orEmpty(),
+                        isCheckingUsername = false,
+                        screen = AppScreen.PhotoOnboarding(fromProfile = false)
+                    )
                 }
             }
         }
@@ -615,7 +725,8 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
     fun shareReplyCard(
         message: PovMessage,
         replyText: String,
-        gradientIndex: Int,
+        styleIndex: Int,
+        fontIndex: Int,
         target: ShareTarget
     ) {
         val trimmed = replyText.trim()
@@ -642,7 +753,8 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
                 promptText = message.promptText,
                 messageContent = message.content,
                 replyText = trimmed,
-                gradientIndex = gradientIndex,
+                styleIndex = styleIndex,
+                fontIndex = fontIndex,
                 target = target
             )
         }
@@ -862,10 +974,10 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update {
             it.copy(
                 confirmDialog = ConfirmDialogState(
-                    title = "Log out and reset",
-                    message = "This clears everything stored on this device.",
-                    isDestructive = true,
-                    onConfirm = { performWipe() }
+                    title = "Log out",
+                    message = "You'll be signed out on this device. Your @${it.profile.username} handle stays reserved with your 4-character PIN.",
+                    isDestructive = false,
+                    onConfirm = { performLogout() }
                 )
             )
         }
@@ -876,22 +988,42 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 confirmDialog = ConfirmDialogState(
                     title = "Delete account",
-                    message = "Your username, link and all messages will be permanently removed.",
+                    message = "Your username, link and all messages will be permanently removed and your username will be freed.",
                     isDestructive = true,
-                    onConfirm = { performWipe() }
+                    onConfirm = { performDeleteAccount() }
                 )
             )
         }
     }
 
-    private fun performWipe() {
+    private fun performLogout() {
         realtimeUnsubscribe?.invoke()
         realtimeUnsubscribe = null
-        storage.clearAll()
+        supabase.setAuthToken(null)
+        storage.clearSessionOnly()
         _uiState.value = PovUiState(
             screen = AppScreen.HandleOnboarding,
+            isExistingAccountMode = true,
             messages = emptyList()
         )
+        showToast("Logged out")
+    }
+
+    private fun performDeleteAccount() {
+        val currentProfile = _uiState.value.profile
+        realtimeUnsubscribe?.invoke()
+        realtimeUnsubscribe = null
+        viewModelScope.launch {
+            supabase.deleteProfile(currentProfile.username, currentProfile.supabaseUserId)
+            supabase.setAuthToken(null)
+            storage.clearAll()
+            _uiState.value = PovUiState(
+                screen = AppScreen.HandleOnboarding,
+                isExistingAccountMode = false,
+                messages = emptyList()
+            )
+            showToast("Account deleted")
+        }
     }
 
     fun dismissConfirmDialog() {

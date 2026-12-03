@@ -88,6 +88,7 @@ data class UserProfile(
     val supabaseAccessToken: String = "",
     val supabaseRefreshToken: String = "",
     val username: String = "",
+    val pinHash: String = "",
     val avatarColorIndex: Int = 0,
     val avatarImagePath: String? = null,
     val themeIndex: Int = 0,

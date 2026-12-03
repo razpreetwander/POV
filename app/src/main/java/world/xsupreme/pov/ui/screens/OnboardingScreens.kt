@@ -62,22 +62,31 @@ import world.xsupreme.pov.ui.components.glassPanel
 @Composable
 fun HandleOnboardingScreen(
     username: String,
+    pin: String,
+    isExistingMode: Boolean,
+    step: Int,
     errorMessage: String?,
     isChecking: Boolean,
     isAvailable: Boolean,
     suggestions: List<String>,
+    onToggleMode: (Boolean) -> Unit,
     onUsernameChange: (String) -> Unit,
-    onShuffle: () -> Unit,
+    onPinChange: (String) -> Unit,
+    onBackStep: () -> Unit,
     onContinue: () -> Unit
 ) {
-    val isValid = username.length >= 3
-    val hasError = username.isNotEmpty() && (!isValid || errorMessage != null)
+    val isValidHandle = username.length >= 3
+    val isValidPin = pin.length == 4
+    val hasHandleError = username.isNotEmpty() && (!isValidHandle || errorMessage != null)
 
     val borderColor by animateColorAsState(
         targetValue = when {
-            hasError -> PovColors.Hot
-            isValid && isAvailable -> PovColors.Ok
-            isValid -> PovColors.Blue
+            step == 2 && errorMessage != null -> PovColors.Hot
+            step == 2 && isValidPin -> PovColors.Ok
+            step == 2 -> Color.White.copy(alpha = 0.2f)
+            hasHandleError -> PovColors.Hot
+            isValidHandle && isAvailable -> PovColors.Ok
+            isValidHandle -> PovColors.Blue
             else -> Color.White.copy(alpha = 0.2f)
         },
         animationSpec = tween(220),
@@ -86,23 +95,32 @@ fun HandleOnboardingScreen(
 
     val hintColor by animateColorAsState(
         targetValue = when {
-            errorMessage != null && username.isNotEmpty() -> PovColors.Hot
+            errorMessage != null -> PovColors.Hot
             isChecking -> Color(0xFF7EC8FF)
-            isValid && isAvailable -> PovColors.Ok
-            username.isNotEmpty() && !isValid -> PovColors.Hot
+            step == 1 && isValidHandle && isAvailable -> PovColors.Ok
+            step == 1 && username.isNotEmpty() && !isValidHandle -> PovColors.Hot
+            step == 2 && isValidPin -> PovColors.Ok
             else -> PovColors.Mute
         },
         animationSpec = tween(220),
         label = "handle_hint"
     )
 
-    val hintText = when {
-        username.isEmpty() -> "Pick something short & memorable, or tap a vibe below"
-        isChecking -> "Checking @$username..."
-        errorMessage != null -> errorMessage
-        isValid && isAvailable -> "✓ @$username is available!"
-        isValid -> "p0v.me/u?u=$username"
-        else -> "Use at least 3 characters (a-z, 0-9, _ or .)"
+    val hintText = if (step == 1) {
+        when {
+            username.isEmpty() -> if (isExistingMode) "Enter your existing @username" else "Type a unique username for your POV link"
+            isChecking -> if (isExistingMode) "Looking up @$username..." else "Checking @$username..."
+            errorMessage != null -> errorMessage
+            isValidHandle && isAvailable -> if (isExistingMode) "✓ Account @$username found!" else "✓ @$username is available!"
+            isValidHandle -> "p0v.me/u?u=$username"
+            else -> "Use at least 3 characters (a-z, 0-9, _ or .)"
+        }
+    } else {
+        when {
+            errorMessage != null -> errorMessage
+            isValidPin -> if (isExistingMode) "✓ Ready to unlock @$username" else "✓ 4-character PIN set!"
+            else -> if (isExistingMode) "Enter your 4-character PIN for @$username" else "Create a 4-character PIN to lock @$username"
+        }
     }
 
     Column(
@@ -113,7 +131,38 @@ fun HandleOnboardingScreen(
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(36.dp))
+        Spacer(Modifier.height(26.dp))
+
+        // New Account vs Existing Account Toggle
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color.White.copy(alpha = 0.08f))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
+                .padding(4.dp)
+        ) {
+            listOf(false to "New Account", true to "Existing Account").forEach { (existing, label) ->
+                val selected = isExistingMode == existing
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (selected) PovColors.Blue else Color.Transparent)
+                        .clickable { onToggleMode(existing) }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        fontFamily = BodyFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = if (selected) Color.White else PovColors.Mute
+                    )
+                }
+            }
+        }
 
         Column(
             modifier = Modifier
@@ -129,10 +178,11 @@ fun HandleOnboardingScreen(
                     .padding(horizontal = 14.dp, vertical = 6.dp)
             ) {
                 Text(
-                    text = "p0v.me/u?u=${username.ifBlank { "you" }}",
+                    text = if (step == 1) "Step 1 of 2 • p0v.me/u?u=${username.ifBlank { "you" }}"
+                    else "Step 2 of 2 • @$username",
                     fontFamily = BodyFont,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     color = Color(0xFF7EC8FF)
                 )
             }
@@ -140,11 +190,16 @@ fun HandleOnboardingScreen(
             Spacer(Modifier.height(14.dp))
 
             Text(
-                text = "Claim your POV link",
+                text = when {
+                    step == 2 && isExistingMode -> "Enter your 4-digit PIN"
+                    step == 2 -> "Secure your username"
+                    isExistingMode -> "Welcome back"
+                    else -> "Claim your POV link"
+                },
                 fontFamily = PixelFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 31.sp,
-                lineHeight = 35.sp,
+                fontSize = 30.sp,
+                lineHeight = 34.sp,
                 color = PovColors.Ink,
                 textAlign = TextAlign.Center
             )
@@ -152,7 +207,12 @@ fun HandleOnboardingScreen(
             Spacer(Modifier.height(8.dp))
 
             Text(
-                text = "Friends tap your link to send you honest, anonymous messages.",
+                text = when {
+                    step == 2 && isExistingMode -> "Enter your 4-character PIN to restore @$username."
+                    step == 2 -> "Set a 4-character PIN so only you can use @$username even if you change phones."
+                    isExistingMode -> "Sign in with your existing POV username and 4-character PIN."
+                    else -> "Friends tap your link to send you honest, anonymous messages."
+                },
                 fontFamily = BodyFont,
                 fontWeight = FontWeight.Medium,
                 fontSize = 14.sp,
@@ -164,48 +224,93 @@ fun HandleOnboardingScreen(
 
             Spacer(Modifier.height(22.dp))
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .glassPanel(shape = RoundedCornerShape(999.dp), borderColor = borderColor)
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "@",
-                    fontFamily = BodyFont,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 19.sp,
-                    color = Color(0xFF7EC8FF)
-                )
-                Spacer(Modifier.width(6.dp))
-                BasicTextField(
-                    value = username,
-                    onValueChange = onUsernameChange,
-                    singleLine = true,
-                    cursorBrush = SolidColor(PovColors.Blue),
-                    textStyle = TextStyle(
+            if (step == 1) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassPanel(shape = RoundedCornerShape(999.dp), borderColor = borderColor)
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "@",
                         fontFamily = BodyFont,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 18.sp,
-                        color = Color.White
-                    ),
-                    decorationBox = { inner ->
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            if (username.isEmpty()) {
-                                Text(
-                                    text = "yourhandle",
-                                    fontFamily = BodyFont,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 18.sp,
-                                    color = PovColors.Mute.copy(alpha = 0.45f)
-                                )
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 19.sp,
+                        color = Color(0xFF7EC8FF)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    BasicTextField(
+                        value = username,
+                        onValueChange = onUsernameChange,
+                        singleLine = true,
+                        cursorBrush = SolidColor(PovColors.Blue),
+                        textStyle = TextStyle(
+                            fontFamily = BodyFont,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 18.sp,
+                            color = Color.White
+                        ),
+                        decorationBox = { inner ->
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                if (username.isEmpty()) {
+                                    Text(
+                                        text = "yourhandle",
+                                        fontFamily = BodyFont,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 18.sp,
+                                        color = PovColors.Mute.copy(alpha = 0.45f)
+                                    )
+                                }
+                                inner()
                             }
-                            inner()
-                        }
-                    },
-                    modifier = Modifier.weight(1f)
-                )
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassPanel(shape = RoundedCornerShape(999.dp), borderColor = borderColor)
+                        .padding(horizontal = 22.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    BasicTextField(
+                        value = pin,
+                        onValueChange = onPinChange,
+                        singleLine = true,
+                        cursorBrush = SolidColor(PovColors.Blue),
+                        textStyle = TextStyle(
+                            fontFamily = PixelFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 24.sp,
+                            letterSpacing = 12.sp,
+                            color = Color.White,
+                            textAlign = TextAlign.Center
+                        ),
+                        decorationBox = { inner ->
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (pin.isEmpty()) {
+                                    Text(
+                                        text = "••••",
+                                        fontFamily = PixelFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 24.sp,
+                                        letterSpacing = 12.sp,
+                                        color = PovColors.Mute.copy(alpha = 0.45f)
+                                    )
+                                }
+                                inner()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
 
             Spacer(Modifier.height(10.dp))
@@ -219,8 +324,17 @@ fun HandleOnboardingScreen(
                 textAlign = TextAlign.Center
             )
 
-            if (suggestions.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
+            // Show related username suggestions ONLY when user typed an unavailable handle in New Account mode
+            if (step == 1 && !isExistingMode && suggestions.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = "Try one of these available-style picks:",
+                    fontFamily = BodyFont,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp,
+                    color = PovColors.Mute
+                )
+                Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -230,10 +344,10 @@ fun HandleOnboardingScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(Color.White.copy(alpha = 0.09f))
+                                .background(Color.White.copy(alpha = 0.1f))
                                 .border(
                                     1.dp,
-                                    Color.White.copy(alpha = 0.18f),
+                                    Color.White.copy(alpha = 0.2f),
                                     RoundedCornerShape(999.dp)
                                 )
                                 .clickable { onUsernameChange(s) }
@@ -244,41 +358,44 @@ fun HandleOnboardingScreen(
                                 fontFamily = BodyFont,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 12.sp,
-                                color = Color.White.copy(alpha = 0.9f)
+                                color = Color.White
                             )
                         }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(PovColors.Blue.copy(alpha = 0.22f))
-                            .clickable(onClick = onShuffle)
-                            .padding(horizontal = 12.dp, vertical = 7.dp)
-                    ) {
-                        Text(
-                            text = "Shuffle",
-                            fontFamily = BodyFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            color = Color(0xFF7EC8FF)
-                        )
                     }
                 }
             }
 
             Spacer(Modifier.height(22.dp))
 
-            PovPillButton(
-                text = if (isChecking) "Checking..." else "Claim Link",
-                onClick = onContinue,
-                variant = PovButtonVariant.PRIMARY_GRADIENT,
-                enabled = isValid && !isChecking && errorMessage == null,
-                loading = isChecking,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (step == 2) {
+                    PovPillButton(
+                        text = "Back",
+                        onClick = onBackStep,
+                        variant = PovButtonVariant.GHOST,
+                        modifier = Modifier.weight(0.65f)
+                    )
+                }
+                PovPillButton(
+                    text = when {
+                        isChecking -> "Checking..."
+                        step == 1 -> "Next"
+                        isExistingMode -> "Unlock"
+                        else -> "Create PIN & Continue"
+                    },
+                    onClick = onContinue,
+                    variant = PovButtonVariant.PRIMARY_GRADIENT,
+                    enabled = if (step == 1) isValidHandle && !isChecking && errorMessage == null else isValidPin && !isChecking,
+                    loading = isChecking,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(28.dp))
     }
 }
 

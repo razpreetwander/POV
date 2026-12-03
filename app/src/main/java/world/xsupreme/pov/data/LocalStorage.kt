@@ -46,6 +46,25 @@ class LocalStorage(private val context: Context) {
         return runCatching { json.decodeFromString<UserProfile>(raw) }.getOrNull()
     }
 
+    fun savePinHash(username: String, pinHash: String) {
+        val clean = username.lowercase().trim()
+        if (clean.isNotBlank() && pinHash.isNotBlank()) {
+            prefs.edit { putString("pov_pin_$clean", pinHash) }
+        }
+    }
+
+    fun getPinHash(username: String): String? {
+        val clean = username.lowercase().trim()
+        return prefs.getString("pov_pin_$clean", null)
+    }
+
+    fun clearSessionOnly() {
+        prefs.edit {
+            remove(KEY_PROFILE)
+            remove(KEY_MESSAGES)
+        }
+    }
+
     fun clearAll() {
         context.filesDir.listFiles { _, name -> name.startsWith("pov_avatar_") }?.forEach { it.delete() }
         prefs.edit { clear() }

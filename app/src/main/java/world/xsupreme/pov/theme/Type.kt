@@ -62,6 +62,24 @@ enum class CardFontKind(val fontRes: Int, val composeFont: FontFamily) {
     MONOSPACE(0, FontFamily.Monospace)
 }
 
+data class ReplyFontOption(
+    val label: String,
+    val fontKind: CardFontKind?,
+    val fontFamily: FontFamily
+)
+
+val ReplyFontOptions = listOf(
+    ReplyFontOption("Clean", null, BodyFont),
+    ReplyFontOption("Pixel", CardFontKind.PIXELIFY, PixelFont),
+    ReplyFontOption("Marker", CardFontKind.MARKER, PermanentMarkerFont),
+    ReplyFontOption("Lilita", CardFontKind.LILITA, LogoFont),
+    ReplyFontOption("Bungee", CardFontKind.BUNGEE, BungeeFont),
+    ReplyFontOption("Playfair", CardFontKind.PLAYFAIR, PlayfairFont),
+    ReplyFontOption("Caveat", CardFontKind.CAVEAT, CaveatFont),
+    ReplyFontOption("Mono", CardFontKind.MONOSPACE, FontFamily.Monospace),
+    ReplyFontOption("Retro", CardFontKind.PRESS_START, PressStartFont)
+)
+
 val PovTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = LogoFont,

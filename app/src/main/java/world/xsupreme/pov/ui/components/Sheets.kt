@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -36,6 +37,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -55,15 +57,18 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import world.xsupreme.pov.model.PovMessage
 import world.xsupreme.pov.model.ShareTarget
+import world.xsupreme.pov.theme.AllCardStyles
 import world.xsupreme.pov.theme.BodyFont
+import world.xsupreme.pov.theme.CardArtRenderer
 import world.xsupreme.pov.theme.LogoFont
 import world.xsupreme.pov.theme.PixelFont
 import world.xsupreme.pov.theme.PovColors
-import world.xsupreme.pov.theme.ReplyCardGradients
+import world.xsupreme.pov.theme.ReplyFontOptions
 import world.xsupreme.pov.ui.screens.BioSectionField
 import world.xsupreme.pov.viewmodel.ConfirmDialogState
 
@@ -222,19 +227,24 @@ fun EditQuestionSheet(
 @Composable
 fun MessageDetailSheet(
     message: PovMessage?,
+    initialStyleIndex: Int = 0,
     onDismiss: () -> Unit,
     onSaveLocalReply: (String, String) -> Unit,
-    onShareReplyCard: (PovMessage, String, Int, ShareTarget) -> Unit,
+    onShareReplyCard: (PovMessage, String, Int, Int, ShareTarget) -> Unit,
     onDelete: (PovMessage) -> Unit,
     onReportAndBlock: (PovMessage) -> Unit
 ) {
     var replyText by remember(message?.id) { mutableStateOf(message?.replyText.orEmpty()) }
-    var gradientIdx by remember(message?.id) { mutableIntStateOf(0) }
+    var styleIdx by remember(message?.id) {
+        mutableIntStateOf(initialStyleIndex.coerceIn(0, AllCardStyles.lastIndex))
+    }
+    var fontIdx by remember(message?.id) { mutableIntStateOf(0) }
     var shareTarget by remember(message?.id) { mutableStateOf(ShareTarget.INSTAGRAM) }
 
     BottomSheetOverlay(visible = message != null, onDismiss = onDismiss, darkTheme = true) {
         if (message == null) return@BottomSheetOverlay
-        val (gStart, gEnd) = ReplyCardGradients[gradientIdx % ReplyCardGradients.size]
+        val activeStyle = AllCardStyles[styleIdx.coerceIn(0, AllCardStyles.lastIndex)]
+        val activeFont = ReplyFontOptions[fontIdx.coerceIn(0, ReplyFontOptions.lastIndex)]
 
         Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
             Row(
@@ -243,61 +253,203 @@ fun MessageDetailSheet(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Message",
+                    text = "Reply & Share",
                     fontFamily = PixelFont,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 24.sp,
+                    fontSize = 23.sp,
                     color = Color.White
                 )
 
-                // Cycle gradient color wheel
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.1f))
-                        .clickable { gradientIdx = (gradientIdx + 1) % ReplyCardGradients.size },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Palette,
-                        contentDescription = "Change bubble style",
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.1f))
+                            .clickable { styleIdx = (AllCardStyles.indices).random() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Shuffle,
+                            contentDescription = "Random card style",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.1f))
+                            .clickable { styleIdx = (styleIdx + 1) % AllCardStyles.size },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Palette,
+                            contentDescription = "Next card style",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
 
-            // Gradient Bubble
+            // Live CardArtRenderer Reply Card Preview
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Brush.linearGradient(listOf(gStart, gEnd)))
-                    .padding(18.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .border(1.5.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(26.dp))
             ) {
-                Column {
-                    Text(
-                        text = message.promptText.lowercase(),
-                        fontFamily = PixelFont,
-                        fontSize = 13.sp,
-                        color = Color.White.copy(alpha = 0.8f)
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = message.content,
-                        fontFamily = BodyFont,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 18.sp,
-                        lineHeight = 24.sp,
-                        color = Color.White
-                    )
+                CardArtRenderer.ComposeCardArt(
+                    cardStyle = activeStyle,
+                    modifier = Modifier.matchParentSize()
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(0xEB12113A))
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = message.promptText.lowercase(),
+                                fontFamily = PixelFont,
+                                fontSize = 12.sp,
+                                color = Color.White,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color.White)
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = message.content,
+                                fontFamily = BodyFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                lineHeight = 22.sp,
+                                color = PovColors.Bg,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+
+                    if (replyText.isNotBlank()) {
+                        Spacer(Modifier.height(12.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(Color.White.copy(alpha = 0.2f))
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = replyText,
+                                fontFamily = activeFont.fontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
+                                lineHeight = 24.sp,
+                                color = activeStyle.textColor,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
+
+            // All 73 Play Card Styles strip
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                itemsIndexed(AllCardStyles) { idx, style ->
+                    val selected = idx == styleIdx
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .border(
+                                width = if (selected) 2.5.dp else 1.dp,
+                                color = if (selected) Color.White else Color.White.copy(alpha = 0.2f),
+                                shape = RoundedCornerShape(13.dp)
+                            )
+                            .clickable { styleIdx = idx },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CardArtRenderer.ComposeCardArt(
+                            cardStyle = style,
+                            modifier = Modifier.matchParentSize(),
+                            showSticker = false
+                        )
+                        Text(
+                            text = "Aa",
+                            fontFamily = style.fontKind.composeFont,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = style.textColor
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            // Reply Font Picker strip
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                itemsIndexed(ReplyFontOptions) { idx, opt ->
+                    val selected = idx == fontIdx
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(
+                                if (selected) PovColors.Blue.copy(alpha = 0.35f)
+                                else Color.White.copy(alpha = 0.08f)
+                            )
+                            .border(
+                                1.dp,
+                                if (selected) PovColors.Blue else PovColors.Line,
+                                RoundedCornerShape(99.dp)
+                            )
+                            .clickable { fontIdx = idx }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = opt.label,
+                            fontFamily = opt.fontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            color = if (selected) Color.White else PovColors.Mute
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
 
             // Share platform selector
             Row(
@@ -334,20 +486,20 @@ fun MessageDetailSheet(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
             OutlinedTextField(
                 value = replyText,
                 onValueChange = { if (it.length <= 240) replyText = it },
                 placeholder = {
                     Text(
-                        text = "Write your reply",
-                        fontFamily = BodyFont,
+                        text = "Write your reply...",
+                        fontFamily = activeFont.fontFamily,
                         color = PovColors.Mute.copy(alpha = 0.7f)
                     )
                 },
                 textStyle = TextStyle(
-                    fontFamily = BodyFont,
+                    fontFamily = activeFont.fontFamily,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 16.sp,
                     color = Color.White
@@ -362,7 +514,7 @@ fun MessageDetailSheet(
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(88.dp)
+                    .height(86.dp)
             )
 
             Spacer(Modifier.height(12.dp))
@@ -373,7 +525,7 @@ fun MessageDetailSheet(
             ) {
                 PovPillButton(
                     text = "Share reply card",
-                    onClick = { onShareReplyCard(message, replyText, gradientIdx, shareTarget) },
+                    onClick = { onShareReplyCard(message, replyText, styleIdx, fontIdx, shareTarget) },
                     variant = PovButtonVariant.GHOST,
                     height = 50.dp,
                     fontSize = 15.sp,

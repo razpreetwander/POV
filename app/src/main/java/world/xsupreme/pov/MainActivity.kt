@@ -136,12 +136,17 @@ class MainActivity : ComponentActivity() {
 
                             AppScreen.HandleOnboarding -> HandleOnboardingScreen(
                                 username = state.draftUsername,
+                                pin = state.draftPin,
+                                isExistingMode = state.isExistingAccountMode,
+                                step = state.onboardingStep,
                                 errorMessage = state.usernameError,
                                 isChecking = state.isCheckingUsername,
                                 isAvailable = state.isUsernameAvailable,
                                 suggestions = state.suggestedUsernames,
+                                onToggleMode = vm::onToggleOnboardingMode,
                                 onUsernameChange = vm::onDraftUsernameChange,
-                                onShuffle = vm::shuffleHandle,
+                                onPinChange = vm::onDraftPinChange,
+                                onBackStep = vm::onBackOnboardingStep,
                                 onContinue = vm::submitUsername
                             )
 
@@ -224,7 +229,8 @@ class MainActivity : ComponentActivity() {
                                 onToggleOffensiveFilter = vm::toggleOffensiveFilter,
                                 onCopyLink = vm::copyShareLink,
                                 onClearCache = vm::requestClearMessageCache,
-                                onOpenLegal = { vm.openExternalLegal() },
+                                onOpenPrivacy = { vm.openExternalLegal("/privacy") },
+                                onOpenTerms = { vm.openExternalLegal("/terms") },
                                 onLogout = vm::requestLogout,
                                 onDeleteAccount = vm::requestDeleteAccount
                             )
@@ -241,6 +247,7 @@ class MainActivity : ComponentActivity() {
 
                     MessageDetailSheet(
                         message = state.selectedMessage,
+                        initialStyleIndex = state.profile.themeIndex,
                         onDismiss = vm::closeMessageSheet,
                         onSaveLocalReply = vm::saveReplyLocally,
                         onShareReplyCard = vm::shareReplyCard,
