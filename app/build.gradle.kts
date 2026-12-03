@@ -11,12 +11,12 @@ val supabaseAnonKey = "sb_publishable_0oeh1KUzEBzv2uITnVEHYg_KuKUKg6-"
 
 android {
     namespace = "world.xsupreme.pov"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "world.xsupreme.pov"
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
 
@@ -45,6 +45,9 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
