@@ -42,8 +42,8 @@ jobs:
       - name: Package APK, AAB & Keystore
         run: |
           mkdir -p build-output
-          cp app/build/outputs/apk/release/app-release.apk build-output/POV-v2.0.0.apk
-          cp app/build/outputs/bundle/release/app-release.aab build-output/POV-v2.0.0.aab
+          cp app/build/outputs/apk/release/app-release.apk build-output/POV-v1.0.0.apk
+          cp app/build/outputs/bundle/release/app-release.aab build-output/POV-v1.0.0.aab
           cp app/pov-release.jks build-output/pov-release.jks
           cat << 'EOF' > build-output/keystore-info.txt
           Keystore file: pov-release.jks
@@ -58,8 +58,8 @@ jobs:
         with:
           name: POV-Release-Bundle
           path: |
-            build-output/POV-v2.0.0.apk
-            build-output/POV-v2.0.0.aab
+            build-output/POV-v1.0.0.apk
+            build-output/POV-v1.0.0.aab
             build-output/pov-release.jks
             build-output/keystore-info.txt
           if-no-files-found: error
