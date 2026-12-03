@@ -165,18 +165,26 @@ class MainActivity : ComponentActivity() {
                     AnimatedContent(
                         targetState = state.screen,
                         transitionSpec = {
-                            val isSubScreen = targetState is AppScreen.Profile ||
-                                targetState is AppScreen.Activity ||
+                            val enteringProfile = targetState is AppScreen.Profile && initialState is AppScreen.Main
+                            val leavingProfile = initialState is AppScreen.Profile && targetState is AppScreen.Main
+                            val isSubScreen = targetState is AppScreen.Activity ||
                                 targetState is AppScreen.Settings ||
                                 targetState is AppScreen.PhotoOnboarding
-                            val leavingSubScreen = initialState is AppScreen.Profile ||
-                                initialState is AppScreen.Activity ||
+                            val leavingSubScreen = initialState is AppScreen.Activity ||
                                 initialState is AppScreen.Settings ||
                                 (initialState is AppScreen.PhotoOnboarding && targetState is AppScreen.HandleOnboarding)
 
                             when {
                                 initialState is AppScreen.Splash -> {
                                     fadeIn(tween(340)) togetherWith fadeOut(tween(260))
+                                }
+                                enteringProfile -> {
+                                    (slideInHorizontally(initialOffsetX = { -it / 3 }, animationSpec = tween(260)) + fadeIn(tween(220))) togetherWith
+                                        (slideOutHorizontally(targetOffsetX = { it / 5 }, animationSpec = tween(220)) + fadeOut(tween(180)))
+                                }
+                                leavingProfile -> {
+                                    (slideInHorizontally(initialOffsetX = { it / 5 }, animationSpec = tween(240)) + fadeIn(tween(200))) togetherWith
+                                        (slideOutHorizontally(targetOffsetX = { -it / 3 }, animationSpec = tween(240)) + fadeOut(tween(180)))
                                 }
                                 isSubScreen -> {
                                     (slideInHorizontally(initialOffsetX = { it / 3 }, animationSpec = tween(260)) + fadeIn(tween(220))) togetherWith

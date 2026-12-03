@@ -61,6 +61,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -607,6 +608,15 @@ private fun InboxPane(
     onOpenMessage: (PovMessage) -> Unit,
     onGoToPlay: () -> Unit
 ) {
+    var filterMode by remember { mutableIntStateOf(0) } // 0 = All, 1 = New, 2 = Replied
+    val unreadCount = messages.count { !it.isRead }
+    val repliedCount = messages.count { !it.replyText.isNullOrBlank() }
+    val filtered = when (filterMode) {
+        1 -> messages.filter { !it.isRead }
+        2 -> messages.filter { !it.replyText.isNullOrBlank() }
+        else -> messages
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         PullToRefreshBox(
             isRefreshing = isRefreshing,
@@ -659,9 +669,49 @@ private fun InboxPane(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(top = 6.dp, bottom = 32.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(messages, key = { it.id }) { msg ->
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                Triple(0, "All (${messages.size})", PovColors.Blue),
+                                Triple(1, "New ($unreadCount)", PovColors.Hot),
+                                Triple(2, "Replied ($repliedCount)", Color(0xFF34D399))
+                            ).forEach { (idx, label, accent) ->
+                                val selected = filterMode == idx
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .background(
+                                            if (selected) accent.copy(alpha = 0.25f)
+                                            else Color.White.copy(alpha = 0.08f)
+                                        )
+                                        .border(
+                                            1.dp,
+                                            if (selected) accent else Color.White.copy(alpha = 0.14f),
+                                            RoundedCornerShape(99.dp)
+                                        )
+                                        .clickable { filterMode = idx }
+                                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontFamily = BodyFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        color = if (selected) Color.White else PovColors.Mute
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    items(filtered, key = { it.id }) { msg ->
                         MessageRowCard(
                             message = msg,
                             onClick = { onOpenMessage(msg) },
@@ -681,82 +731,140 @@ private fun MessageRowCard(
     modifier: Modifier = Modifier
 ) {
     val isNew = !message.isRead
-    val borderColor = if (isNew) PovColors.Hot.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.18f)
+    val hasReply = !message.replyText.isNullOrBlank()
+    val borderColor = when {
+        isNew -> PovColors.Hot.copy(alpha = 0.8f)
+        hasReply -> Color(0xFF4F8BFF).copy(alpha = 0.55f)
+        else -> PovColors.Blue.copy(alpha = 0.35f)
+    }
+    val cardBg = when {
+        isNew -> Brush.linearGradient(listOf(Color(0x33FF0F7B), Color(0x1E1B1A48)))
+        hasReply -> Brush.linearGradient(listOf(Color(0x2E3B3DB4), Color(0x221A8BE0)))
+        else -> Brush.linearGradient(listOf(Color(0x1E1A8BE0), Color(0x1412113A)))
+    }
     val iconGradient = if (isNew) {
         Brush.linearGradient(listOf(Color(0xFFFF0F7B), Color(0xFFF89B29)))
     } else {
         Brush.linearGradient(listOf(PovColors.Blue, PovColors.Indigo))
     }
 
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .glassPanel(shape = RoundedCornerShape(22.dp), borderColor = borderColor)
+            .clip(RoundedCornerShape(24.dp))
+            .background(cardBg)
+            .border(1.5.dp, borderColor, RoundedCornerShape(24.dp))
             .clickable(onClick = onClick)
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(14.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(46.dp)
-                .clip(CircleShape)
-                .background(iconGradient),
-            contentAlignment = Alignment.Center
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(iconGradient),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.MailOutline,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = if (isNew) "New message" else "Anonymous message",
+                        fontFamily = PixelFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = if (isNew) Color(0xFFFF96B8) else Color.White
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(
+                                when {
+                                    isNew -> PovColors.Hot
+                                    hasReply -> Color(0xFF1A8BE0)
+                                    else -> Color.White.copy(alpha = 0.14f)
+                                }
+                            )
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = when {
+                                isNew -> "NEW"
+                                hasReply -> "REPLIED ✓"
+                                else -> "OPENED"
+                            },
+                            fontFamily = BodyFont,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 10.sp,
+                            color = Color.White
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(4.dp))
+
+                Text(
+                    text = if (isNew) "Tap to reveal & reply" else message.content,
+                    fontFamily = BodyFont,
+                    fontWeight = if (isNew) FontWeight.Medium else FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                    color = Color(0xFFECEEFF),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(Modifier.height(4.dp))
+
+                Text(
+                    text = if (isNew) formatTimeAgo(message.createdAt) else "${formatTimeAgo(message.createdAt)} • Tap to reply or share",
+                    fontFamily = BodyFont,
+                    fontSize = 11.sp,
+                    color = PovColors.Mute
+                )
+            }
+
             Icon(
-                imageVector = Icons.Outlined.MailOutline,
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
-                tint = Color.White,
+                tint = Color.White.copy(alpha = 0.65f),
                 modifier = Modifier.size(22.dp)
             )
         }
 
-        Spacer(Modifier.width(14.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = if (isNew) "New message" else "Anonymous message",
-                fontFamily = BodyFont,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                color = if (isNew) PovColors.HotSoft else Color.White
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = if (isNew) "Tap to read" else message.content,
-                fontFamily = BodyFont,
-                fontSize = 14.sp,
-                color = Color(0xFFDFE0F5),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(2.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        if (hasReply) {
+            Spacer(Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color.White.copy(alpha = 0.1f))
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
                 Text(
-                    text = formatTimeAgo(message.createdAt),
+                    text = "You: ${message.replyText}",
                     fontFamily = BodyFont,
-                    fontSize = 12.sp,
-                    color = PovColors.Mute
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                    color = Color(0xFFCDE5FF),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
-                if (!message.replyText.isNullOrBlank()) {
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "• Replied ✓",
-                        fontFamily = BodyFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        color = PovColors.Ok
-                    )
-                }
             }
         }
-
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = null,
-            tint = PovColors.Mute,
-            modifier = Modifier.size(22.dp)
-        )
     }
 }
