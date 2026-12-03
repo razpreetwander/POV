@@ -639,6 +639,8 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- Inbox & Message Detail Actions ---
 
+    private var foregroundPollJob: kotlinx.coroutines.Job? = null
+
     private fun syncInboxAndRealtime(username: String, supabaseUserId: String = "") {
         val ctx = getApplication<Application>().applicationContext
         InboxPollWorker.schedule(ctx)
@@ -660,16 +662,23 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
                 supabase.deleteDeliveredMessages(listOf(incoming.id))
             }
         }
+        foregroundPollJob?.cancel()
+        foregroundPollJob = viewModelScope.launch {
+            while (true) {
+                delay(12_000L)
+                refreshInbox(silent = true)
+            }
+        }
     }
 
-    fun refreshInbox() {
+    fun refreshInbox(silent: Boolean = false) {
         val ctx = getApplication<Application>().applicationContext
         val profile = _uiState.value.profile
         val username = profile.username
         if ((username.isBlank() && profile.supabaseUserId.isBlank()) || !supabase.isConfigured()) return
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isRefreshingInbox = true) }
+            if (!silent) _uiState.update { it.copy(isRefreshingInbox = true) }
             val storedLocal = storage.getMessages()
             val remote = supabase.fetchMessages(username, profile.supabaseUserId)
             if (remote.isNotEmpty()) {
@@ -694,10 +703,10 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
                 if (newRemoteCount > 0 && _uiState.value.settings.newMessageAlerts) {
                     NotificationHelper.showNewMessageNotification(ctx)
                 }
-            } else if (storedLocal.size != _uiState.value.messages.size) {
+            } else if (storedLocal != _uiState.value.messages) {
                 _uiState.update { it.copy(messages = storedLocal) }
             }
-            _uiState.update { it.copy(isRefreshingInbox = false) }
+            if (!silent) _uiState.update { it.copy(isRefreshingInbox = false) }
         }
     }
 
@@ -1056,6 +1065,8 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
     private fun performLogout() {
         realtimeUnsubscribe?.invoke()
         realtimeUnsubscribe = null
+        foregroundPollJob?.cancel()
+        foregroundPollJob = null
         val ctx = getApplication<Application>().applicationContext
         EngagementWorker.cancelAll(ctx)
         InboxPollWorker.cancel(ctx)
@@ -1073,6 +1084,8 @@ class PovViewModel(application: Application) : AndroidViewModel(application) {
         val currentProfile = _uiState.value.profile
         realtimeUnsubscribe?.invoke()
         realtimeUnsubscribe = null
+        foregroundPollJob?.cancel()
+        foregroundPollJob = null
         val ctx = getApplication<Application>().applicationContext
         EngagementWorker.cancelAll(ctx)
         InboxPollWorker.cancel(ctx)

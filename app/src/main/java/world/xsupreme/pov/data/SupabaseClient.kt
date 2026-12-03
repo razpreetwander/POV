@@ -315,11 +315,13 @@ class SupabaseClient {
         val request = Request.Builder().url(wsUrl).build()
         webSocket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(ws: WebSocket, response: Response) {
+                val token = userAccessToken ?: anonKey.takeIf { it.startsWith("eyJ") }
                 val joinMsg = buildJsonObject {
                     put("topic", "realtime:public:messages")
                     put("event", "phx_join")
                     put("ref", "1")
                     put("payload", buildJsonObject {
+                        if (!token.isNullOrBlank()) put("access_token", token)
                         put("config", buildJsonObject {
                             put("postgres_changes", kotlinx.serialization.json.buildJsonArray {
                                 add(buildJsonObject {
@@ -333,9 +335,18 @@ class SupabaseClient {
                     })
                 }
                 ws.send(joinMsg.toString())
+                if (!token.isNullOrBlank()) {
+                    val authMsg = buildJsonObject {
+                        put("topic", "realtime:public:messages")
+                        put("event", "access_token")
+                        put("ref", "2")
+                        put("payload", buildJsonObject { put("access_token", token) })
+                    }
+                    ws.send(authMsg.toString())
+                }
 
                 heartbeatJob = scope.launch(Dispatchers.IO) {
-                    var ref = 2
+                    var ref = 3
                     while (isActive) {
                         delay(25_000L)
                         val hb = """{"topic":"phoenix","event":"heartbeat","payload":{},"ref":"${ref++}"}"""

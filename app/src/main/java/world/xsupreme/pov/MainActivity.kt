@@ -1,12 +1,22 @@
 package world.xsupreme.pov
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -19,11 +29,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import world.xsupreme.pov.model.AppScreen
 import world.xsupreme.pov.model.MainTab
@@ -60,9 +76,46 @@ class MainActivity : ComponentActivity() {
             PovTheme {
                 val vm: PovViewModel = viewModel()
                 val state by vm.uiState.collectAsState()
+                val context = LocalContext.current
                 val activeStyle = AllCardStyles[state.profile.themeIndex.coerceIn(0, AllCardStyles.lastIndex)]
+                var promptedPermissions by remember { mutableStateOf(false) }
 
-                androidx.compose.runtime.LaunchedEffect(state.screen) {
+                val requestBatteryExemption: () -> Unit = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+                        if (!pm.isIgnoringBatteryOptimizations(context.packageName)) {
+                            val batIntent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                data = Uri.parse("package:${context.packageName}")
+                            }
+                            runCatching { context.startActivity(batIntent) }
+                        }
+                    }
+                }
+
+                val notifLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.RequestPermission()
+                ) { granted ->
+                    vm.setNewMessageAlertsEnabled(granted)
+                    requestBatteryExemption()
+                }
+
+                LaunchedEffect(state.screen) {
+                    if ((state.screen is AppScreen.PhotoOnboarding || state.screen is AppScreen.Main) && !promptedPermissions) {
+                        promptedPermissions = true
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            val granted = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.POST_NOTIFICATIONS
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (!granted) {
+                                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                requestBatteryExemption()
+                            }
+                        } else {
+                            requestBatteryExemption()
+                        }
+                    }
                     if (state.screen is AppScreen.Main && intent?.getStringExtra("open_tab") == "inbox") {
                         intent?.removeExtra("open_tab")
                         vm.selectTab(MainTab.INBOX)
