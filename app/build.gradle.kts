@@ -17,8 +17,8 @@ android {
         applicationId = "world.xsupreme.pov"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = (project.findProperty("povVersionCode") as String?)?.toIntOrNull() ?: 5
+        versionName = (project.findProperty("povVersionName") as String?) ?: "1.0.4"
 
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
